@@ -1,0 +1,42 @@
+import { Home, Calendar, Users, User } from 'lucide-react'
+import { NavLink, Outlet } from 'react-router-dom'
+import { cn } from '@/lib/utils'
+import { InstallPrompt } from '@/components/InstallPrompt'
+
+const navItems = [
+  { to: '/', label: 'Home', icon: Home },
+  { to: '/groups', label: 'Groups', icon: Users },
+  { to: '/schedule', label: 'Schedule', icon: Calendar },
+  { to: '/profile', label: 'Profile', icon: User },
+]
+
+export function AppLayout() {
+  return (
+    <div className="mx-auto flex min-h-dvh max-w-lg flex-col">
+      <main className="flex-1 pb-20">
+        <Outlet />
+      </main>
+      <InstallPrompt />
+      <nav className="fixed bottom-0 left-0 right-0 z-40 border-t border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80">
+        <div className="mx-auto flex max-w-lg items-center justify-around px-2 pb-[env(safe-area-inset-bottom)] pt-2">
+          {navItems.map(({ to, label, icon: Icon }) => (
+            <NavLink
+              key={to}
+              to={to}
+              end={to === '/'}
+              className={({ isActive }) =>
+                cn(
+                  'flex min-w-[64px] flex-col items-center gap-1 rounded-lg px-3 py-2 text-xs transition-colors',
+                  isActive ? 'text-primary' : 'text-muted-foreground hover:text-foreground',
+                )
+              }
+            >
+              <Icon className="h-5 w-5" />
+              {label}
+            </NavLink>
+          ))}
+        </div>
+      </nav>
+    </div>
+  )
+}

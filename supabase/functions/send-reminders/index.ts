@@ -79,8 +79,8 @@ Deno.serve(async (_req) => {
       if (now.getHours() === hour && now.getMinutes() === minute) {
         await sendPush(pref.push_subscription as Record<string, unknown>, {
           title: "Time for the Rosary",
-          body: "Take a moment to pray with your community today.",
-          url: "/",
+          body: "Take a moment to pray the Rosary with your community today.",
+          url: "/pray",
         });
         sent++;
       }

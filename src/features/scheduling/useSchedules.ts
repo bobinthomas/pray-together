@@ -208,16 +208,10 @@ export async function completeSession(sessionId: string) {
 
 export async function joinSession(sessionId: string, userId: string) {
   const client = requireSupabase()
+  // A database trigger keeps sessions.participant_count in sync.
   await client.from('session_participants').upsert({
     session_id: sessionId,
     user_id: userId,
     joined_at: new Date().toISOString(),
   })
-  const { data: session } = await client.from('sessions').select('participant_count').eq('id', sessionId).single()
-  if (session) {
-    await client
-      .from('sessions')
-      .update({ participant_count: (session.participant_count ?? 0) + 1 })
-      .eq('id', sessionId)
-  }
 }

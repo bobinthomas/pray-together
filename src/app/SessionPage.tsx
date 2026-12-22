@@ -12,16 +12,44 @@ import {
   useSession,
 } from '@/features/scheduling/useSchedules'
 import { AsyncPrayerPlayer } from '@/features/sessions/AsyncPrayerPlayer'
+import { useLang } from '@/lib/language'
 import { formatSessionTime } from '@/lib/utils'
 
 const LivePrayerRoom = lazy(() =>
   import('@/features/sessions/LivePrayerRoom').then((m) => ({ default: m.LivePrayerRoom })),
 )
 
+const UI = {
+  en: {
+    praying: (n: number) => `${n} praying with you`,
+    leaderPrompt: 'As group leader, start the session when ready.',
+    startLive: 'Start live prayer',
+    status: {
+      scheduled: 'Scheduled',
+      live: 'Live',
+      completed: 'Completed',
+      cancelled: 'Cancelled',
+    },
+  },
+  ml: {
+    praying: (n: number) => `${n} പേർ നിങ്ങളോടൊപ്പം പ്രാർത്ഥിക്കുന്നു`,
+    leaderPrompt: 'ഗ്രൂപ്പ് നേതാവെന്ന നിലയിൽ, തയ്യാറാകുമ്പോൾ സെഷൻ തുടങ്ങുക.',
+    startLive: 'ലൈവ് പ്രാർത്ഥന തുടങ്ങുക',
+    status: {
+      scheduled: 'ഷെഡ്യൂൾ ചെയ്തു',
+      live: 'ലൈവ്',
+      completed: 'പൂർത്തിയായി',
+      cancelled: 'റദ്ദാക്കി',
+    },
+  },
+} as const
+
 export function SessionPage() {
   const { id } = useParams<{ id: string }>()
   const { user, profile } = useAuth()
   const navigate = useNavigate()
+  const [lang] = useLang()
+  const t = UI[lang]
   const { session, loading, refresh } = useSession(id)
   const joinedRef = useRef(false)
 
@@ -43,6 +71,7 @@ export function SessionPage() {
   }
 
   const isLeader = session.leader_id === user?.id
+  const groupId = session.group_id
 
   async function handleStartLive() {
     if (!id || !user) return
@@ -50,34 +79,38 @@ export function SessionPage() {
     await refresh()
   }
 
-  const groupId = session.group_id
-
   async function handleComplete() {
     if (!id) return
     await completeSession(id)
     navigate(`/groups/${groupId}`)
   }
 
+  function handleLeaveRoom() {
+    if (isLeader) {
+      void handleComplete()
+    } else {
+      navigate(`/groups/${groupId}`)
+    }
+  }
+
   return (
     <div className="px-4 py-6">
       <div className="mb-6 text-center">
         <Badge variant={session.status === 'live' ? 'accent' : 'secondary'} className="mb-2">
-          {session.status}
+          {t.status[session.status]}
         </Badge>
         <h1 className="text-2xl font-semibold text-primary">{session.title}</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           {formatSessionTime(session.starts_at, profile?.timezone)}
         </p>
-        <p className="mt-2 text-sm text-muted-foreground">
-          {session.participant_count} praying with you
-        </p>
+        <p className="mt-2 text-sm text-muted-foreground">{t.praying(session.participant_count)}</p>
       </div>
 
       {session.status === 'scheduled' && isLeader && (
         <Card className="mb-6">
           <CardContent className="flex flex-col gap-2 p-4">
-            <p className="text-sm text-muted-foreground">As group leader, start the session when ready.</p>
-            <Button onClick={handleStartLive}>Start live prayer</Button>
+            <p className="text-sm text-muted-foreground">{t.leaderPrompt}</p>
+            <Button onClick={handleStartLive}>{t.startLive}</Button>
           </CardContent>
         </Card>
       )}
@@ -86,13 +119,15 @@ export function SessionPage() {
         <Suspense fallback={<LoadingSpinner />}>
           <LivePrayerRoom
             roomName={session.livekit_room_name}
-            participantName={profile?.display_name ?? 'Prayer partner'}
             isLeader={isLeader}
-            onLeave={handleComplete}
+            onLeave={handleLeaveRoom}
           />
         </Suspense>
       ) : (
-        <AsyncPrayerPlayer audioUrl={session.guided_audio_url ?? undefined} onComplete={isLeader ? handleComplete : undefined} />
+        <AsyncPrayerPlayer
+          audioUrl={session.guided_audio_url ?? undefined}
+          onComplete={isLeader ? handleComplete : undefined}
+        />
       )}
     </div>
   )

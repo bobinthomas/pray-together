@@ -42,14 +42,14 @@ export async function postIntention(input: {
 
 export async function prayForIntention(intentionId: string) {
   const client = requireSupabase()
-  const { data } = await client.from('intentions').select('prayed_count').eq('id', intentionId).single()
-  if (!data) return
-  await client.from('intentions').update({ prayed_count: data.prayed_count + 1 }).eq('id', intentionId)
+  const { error } = await client.rpc('pray_for_intention', { intention_id: intentionId })
+  if (error) console.error(error)
 }
 
 export async function reportIntention(intentionId: string) {
   const client = requireSupabase()
-  await client.from('intentions').update({ is_reported: true }).eq('id', intentionId)
+  const { error } = await client.rpc('report_intention', { intention_id: intentionId })
+  if (error) console.error(error)
 }
 
 export async function hideIntention(intentionId: string) {

@@ -32,6 +32,8 @@ export interface Database {
           avatar_url: string | null
           phone: string | null
           onboarding_complete: boolean
+          languages: string[]
+          prayers: string[]
           created_at: string
           updated_at: string
         },
@@ -43,6 +45,8 @@ export interface Database {
           avatar_url?: string | null
           phone?: string | null
           onboarding_complete?: boolean
+          languages?: string[]
+          prayers?: string[]
           created_at?: string
           updated_at?: string
         }
@@ -233,7 +237,16 @@ export interface Database {
       >
     }
     Views: Record<string, never>
-    Functions: Record<string, never>
+    Functions: {
+      pray_for_intention: {
+        Args: { intention_id: string }
+        Returns: undefined
+      }
+      report_intention: {
+        Args: { intention_id: string }
+        Returns: undefined
+      }
+    }
     Enums: Record<string, never>
     CompositeTypes: Record<string, never>
   }

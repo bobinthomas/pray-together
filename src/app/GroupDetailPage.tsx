@@ -14,7 +14,63 @@ import {
 } from '@/features/groups/useGroups'
 import { useGroupSchedules } from '@/features/scheduling/useSchedules'
 import { useGroupIntentions } from '@/features/intentions/useIntentions'
+import { useLang } from '@/lib/language'
 import { formatSessionTime } from '@/lib/utils'
+
+const UI = {
+  en: {
+    notFound: 'Group not found',
+    join: 'Join group',
+    schedule: 'Schedule',
+    invite: 'Invite',
+    leave: 'Leave',
+    copied: 'Copied',
+    copy: 'Copy',
+    shareText: 'Join our prayer group on PrayTogether',
+    members: (n: number) => `${n} members`,
+    upcoming: 'Upcoming sessions',
+    noSessions: 'No sessions scheduled yet.',
+    recurring: 'Recurring',
+    intentions: 'Prayer intentions',
+    viewAll: 'View all',
+    noIntentions: 'No intentions shared yet.',
+    praying: (n: number) => `${n} praying`,
+    anonymous: 'Anonymous',
+    shared: 'Shared',
+    rosary: 'Rosary',
+    general: 'General prayer',
+    publicGroup: 'Public',
+    privateGroup: 'Private',
+    virtual: 'Virtual',
+    physical: 'In-person',
+  },
+  ml: {
+    notFound: 'ഗ്രൂപ്പ് കണ്ടെത്തിയില്ല',
+    join: 'ഗ്രൂപ്പിൽ ചേരുക',
+    schedule: 'സമയക്രമം',
+    invite: 'ക്ഷണിക്കുക',
+    leave: 'വിട്ടുപോകുക',
+    copied: 'പകർത്തി',
+    copy: 'പകർത്തുക',
+    shareText: 'PrayTogether-ൽ ഞങ്ങളുടെ പ്രാർത്ഥനാ ഗ്രൂപ്പിൽ ചേരുക',
+    members: (n: number) => `${n} അംഗങ്ങൾ`,
+    upcoming: 'വരാനിരിക്കുന്ന സെഷനുകൾ',
+    noSessions: 'സെഷനുകൾ ഇതുവരെ ഷെഡ്യൂൾ ചെയ്തിട്ടില്ല.',
+    recurring: 'ആവർത്തിക്കുന്നു',
+    intentions: 'പ്രാർത്ഥനാ ഉദ്ദേശ്യങ്ങൾ',
+    viewAll: 'എല്ലാം കാണുക',
+    noIntentions: 'ഉദ്ദേശ്യങ്ങൾ ഇതുവരെ പങ്കിട്ടിട്ടില്ല.',
+    praying: (n: number) => `${n} പേർ പ്രാർത്ഥിക്കുന്നു`,
+    anonymous: 'അജ്ഞാതൻ',
+    shared: 'പങ്കിട്ടു',
+    rosary: 'ജപമാല',
+    general: 'പൊതു പ്രാർത്ഥന',
+    publicGroup: 'പൊതു',
+    privateGroup: 'സ്വകാര്യം',
+    virtual: 'ഓൺലൈൻ',
+    physical: 'നേരിട്ട്',
+  },
+} as const
 
 export function GroupDetailPage() {
   const { id } = useParams<{ id: string }>()
@@ -22,6 +78,8 @@ export function GroupDetailPage() {
   const { group, memberCount, isMember, role, loading, refresh } = useGroup(id)
   const { schedules } = useGroupSchedules(id)
   const { intentions } = useGroupIntentions(id)
+  const [lang] = useLang()
+  const t = UI[lang]
   const [inviteUrl, setInviteUrl] = useState<string | null>(null)
   const [actionLoading, setActionLoading] = useState(false)
   const [copied, setCopied] = useState(false)
@@ -35,7 +93,7 @@ export function GroupDetailPage() {
   }
 
   if (!group) {
-    return <div className="px-4 py-6 text-center text-muted-foreground">Group not found</div>
+    return <div className="px-4 py-6 text-center text-muted-foreground">{t.notFound}</div>
   }
 
   async function handleJoin() {
@@ -66,7 +124,7 @@ export function GroupDetailPage() {
     const url = `${window.location.origin}/join/${invite.token}`
     setInviteUrl(url)
     if (navigator.share) {
-      await navigator.share({ title: group!.name, text: 'Join our prayer group on PrayTogether', url })
+      await navigator.share({ title: group!.name, text: t.shareText, url })
     }
   }
 
@@ -83,16 +141,22 @@ export function GroupDetailPage() {
     <div className="px-4 py-6">
       <div className="mb-6">
         <div className="mb-2 flex flex-wrap gap-2">
-          <Badge variant={group.type === 'rosary' ? 'accent' : 'secondary'}>{group.type}</Badge>
-          <Badge variant="outline">{group.visibility}</Badge>
-          <Badge variant="outline">{group.location_type}</Badge>
+          <Badge variant={group.type === 'rosary' ? 'accent' : 'secondary'}>
+            {group.type === 'rosary' ? t.rosary : t.general}
+          </Badge>
+          <Badge variant="outline">
+            {group.visibility === 'private' ? t.privateGroup : t.publicGroup}
+          </Badge>
+          <Badge variant="outline">
+            {group.location_type === 'virtual' ? t.virtual : t.physical}
+          </Badge>
         </div>
         <h1 className="text-2xl font-semibold text-primary">{group.name}</h1>
         {group.description && <p className="mt-2 text-muted-foreground">{group.description}</p>}
         <div className="mt-3 flex items-center gap-4 text-sm text-muted-foreground">
           <span className="flex items-center gap-1">
             <Users className="h-4 w-4" />
-            {memberCount} members
+            {t.members(memberCount)}
           </span>
           {group.location_details && <span>{group.location_details}</span>}
         </div>
@@ -101,7 +165,7 @@ export function GroupDetailPage() {
       <div className="mb-6 flex flex-wrap gap-2">
         {!isMember ? (
           <Button onClick={handleJoin} disabled={actionLoading}>
-            Join group
+            {t.join}
           </Button>
         ) : (
           <>
@@ -110,17 +174,17 @@ export function GroupDetailPage() {
                 <Button asChild variant="secondary">
                   <Link to={`/groups/${id}/schedule/new`}>
                     <Calendar className="h-4 w-4" />
-                    Schedule
+                    {t.schedule}
                   </Link>
                 </Button>
                 <Button variant="outline" onClick={handleInvite}>
                   <Share2 className="h-4 w-4" />
-                  Invite
+                  {t.invite}
                 </Button>
               </>
             )}
             <Button variant="ghost" onClick={handleLeave} disabled={actionLoading}>
-              Leave
+              {t.leave}
             </Button>
           </>
         )}
@@ -132,7 +196,7 @@ export function GroupDetailPage() {
             <code className="flex-1 truncate text-xs">{inviteUrl}</code>
             <Button size="sm" variant="outline" onClick={handleCopy}>
               <Copy className="h-4 w-4" />
-              {copied ? 'Copied' : 'Copy'}
+              {copied ? t.copied : t.copy}
             </Button>
           </CardContent>
         </Card>
@@ -141,9 +205,9 @@ export function GroupDetailPage() {
       {isMember && (
         <>
           <section className="mb-8">
-            <h2 className="mb-3 font-medium">Upcoming sessions</h2>
+            <h2 className="mb-3 font-medium">{t.upcoming}</h2>
             {schedules.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No sessions scheduled yet.</p>
+              <p className="text-sm text-muted-foreground">{t.noSessions}</p>
             ) : (
               <div className="space-y-2">
                 {schedules.slice(0, 5).map((schedule) => (
@@ -152,7 +216,7 @@ export function GroupDetailPage() {
                       <p className="font-medium">{schedule.title}</p>
                       <p className="text-sm text-muted-foreground">
                         {formatSessionTime(schedule.start_at, schedule.timezone)}
-                        {schedule.recurrence_rule ? ' · Recurring' : ''}
+                        {schedule.recurrence_rule ? ` · ${t.recurring}` : ''}
                       </p>
                     </CardContent>
                   </Card>
@@ -165,14 +229,14 @@ export function GroupDetailPage() {
             <div className="mb-3 flex items-center justify-between">
               <h2 className="flex items-center gap-2 font-medium">
                 <Heart className="h-4 w-4" />
-                Prayer intentions
+                {t.intentions}
               </h2>
               <Button asChild size="sm" variant="outline">
-                <Link to={`/groups/${id}/intentions`}>View all</Link>
+                <Link to={`/groups/${id}/intentions`}>{t.viewAll}</Link>
               </Button>
             </div>
             {intentions.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No intentions shared yet.</p>
+              <p className="text-sm text-muted-foreground">{t.noIntentions}</p>
             ) : (
               <div className="space-y-2">
                 {intentions.slice(0, 3).map((intention) => (
@@ -180,8 +244,8 @@ export function GroupDetailPage() {
                     <CardHeader className="p-4">
                       <CardTitle className="text-sm font-normal">{intention.content}</CardTitle>
                       <p className="text-xs text-muted-foreground">
-                        {intention.prayed_count} praying ·{' '}
-                        {intention.is_anonymous ? 'Anonymous' : 'Shared'}
+                        {t.praying(intention.prayed_count)} ·{' '}
+                        {intention.is_anonymous ? t.anonymous : t.shared}
                       </p>
                     </CardHeader>
                   </Card>

@@ -15,12 +15,42 @@ import {
   reportIntention,
   useGroupIntentions,
 } from '@/features/intentions/useIntentions'
+import { useLang } from '@/lib/language'
+
+const UI = {
+  en: {
+    title: 'Prayer Intentions',
+    shareLabel: 'Share an intention',
+    placeholder: 'Please pray for...',
+    anonymous: 'Post anonymously',
+    submit: 'Share intention',
+    praying: (n: number) => `Praying (${n})`,
+    report: 'Report',
+    hide: 'Hide',
+    anonymousAuthor: 'Anonymous',
+    member: 'Community member',
+  },
+  ml: {
+    title: 'പ്രാർത്ഥനാ ഉദ്ദേശ്യങ്ങൾ',
+    shareLabel: 'ഒരു ഉദ്ദേശ്യം പങ്കിടുക',
+    placeholder: 'ദയവായി പ്രാർത്ഥിക്കണേ...',
+    anonymous: 'പേരില്ലാതെ പങ്കിടുക',
+    submit: 'ഉദ്ദേശ്യം പങ്കിടുക',
+    praying: (n: number) => `പ്രാർത്ഥിക്കുന്നു (${n})`,
+    report: 'റിപ്പോർട്ട് ചെയ്യുക',
+    hide: 'മറയ്ക്കുക',
+    anonymousAuthor: 'അജ്ഞാതൻ',
+    member: 'സമൂഹാംഗം',
+  },
+} as const
 
 export function IntentionsPage() {
   const { id: groupId } = useParams<{ id: string }>()
   const { user } = useAuth()
   const { role } = useGroup(groupId)
   const { intentions, refresh } = useGroupIntentions(groupId)
+  const [lang] = useLang()
+  const t = UI[lang]
   const [content, setContent] = useState('')
   const [isAnonymous, setIsAnonymous] = useState(false)
   const [loading, setLoading] = useState(false)
@@ -42,25 +72,25 @@ export function IntentionsPage() {
 
   return (
     <div className="px-4 py-6">
-      <h1 className="mb-6 text-2xl font-semibold text-primary">Prayer Intentions</h1>
+      <h1 className="mb-6 text-2xl font-semibold text-primary">{t.title}</h1>
 
       <form onSubmit={handleSubmit} className="mb-8 space-y-4">
         <div className="space-y-2">
-          <Label htmlFor="intention">Share an intention</Label>
+          <Label htmlFor="intention">{t.shareLabel}</Label>
           <Textarea
             id="intention"
             value={content}
             onChange={(e) => setContent(e.target.value)}
-            placeholder="Please pray for..."
+            placeholder={t.placeholder}
             required
           />
         </div>
         <div className="flex items-center justify-between">
-          <Label htmlFor="anonymous">Post anonymously</Label>
+          <Label htmlFor="anonymous">{t.anonymous}</Label>
           <Switch id="anonymous" checked={isAnonymous} onCheckedChange={setIsAnonymous} />
         </div>
         <Button type="submit" disabled={loading || !content.trim()}>
-          Share intention
+          {t.submit}
         </Button>
       </form>
 
@@ -70,8 +100,8 @@ export function IntentionsPage() {
             <CardHeader className="p-4 pb-2">
               <CardTitle className="text-base font-normal">{intention.content}</CardTitle>
               <p className="text-xs text-muted-foreground">
-                {intention.is_anonymous ? 'Anonymous' : 'Community member'} ·{' '}
-                {new Date(intention.created_at).toLocaleDateString()}
+                {intention.is_anonymous ? t.anonymousAuthor : t.member} ·{' '}
+                {new Date(intention.created_at).toLocaleDateString(lang === 'ml' ? 'ml-IN' : undefined)}
               </p>
             </CardHeader>
             <CardContent className="flex flex-wrap gap-2 p-4 pt-0">
@@ -84,7 +114,7 @@ export function IntentionsPage() {
                 }}
               >
                 <Heart className="h-4 w-4" />
-                Praying ({intention.prayed_count})
+                {t.praying(intention.prayed_count)}
               </Button>
               <Button
                 size="sm"
@@ -95,7 +125,7 @@ export function IntentionsPage() {
                 }}
               >
                 <Flag className="h-4 w-4" />
-                Report
+                {t.report}
               </Button>
               {isLeader && (
                 <Button
@@ -107,7 +137,7 @@ export function IntentionsPage() {
                   }}
                 >
                   <ShieldOff className="h-4 w-4" />
-                  Hide
+                  {t.hide}
                 </Button>
               )}
             </CardContent>

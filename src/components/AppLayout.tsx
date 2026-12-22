@@ -1,16 +1,19 @@
-import { Home, Calendar, Users, User } from 'lucide-react'
+import { Home, Calendar, Users, User, Mic } from 'lucide-react'
 import { NavLink, Outlet } from 'react-router-dom'
 import { cn } from '@/lib/utils'
+import { useLang } from '@/lib/language'
 import { InstallPrompt } from '@/components/InstallPrompt'
 
 const navItems = [
-  { to: '/', label: 'Home', icon: Home },
-  { to: '/groups', label: 'Groups', icon: Users },
-  { to: '/schedule', label: 'Schedule', icon: Calendar },
-  { to: '/profile', label: 'Profile', icon: User },
+  { to: '/', label: { en: 'Home', ml: 'ഹോം' }, icon: Home },
+  { to: '/pray', label: { en: 'Pray', ml: 'പ്രാർത്ഥന' }, icon: Mic },
+  { to: '/groups', label: { en: 'Groups', ml: 'ഗ്രൂപ്പുകൾ' }, icon: Users },
+  { to: '/schedule', label: { en: 'Schedule', ml: 'സമയക്രമം' }, icon: Calendar },
+  { to: '/profile', label: { en: 'Profile', ml: 'പ്രൊഫൈൽ' }, icon: User },
 ]
 
 export function AppLayout() {
+  const [lang] = useLang()
   return (
     <div className="mx-auto flex min-h-dvh max-w-lg flex-col">
       <main className="flex-1 pb-20">
@@ -32,7 +35,7 @@ export function AppLayout() {
               }
             >
               <Icon className="h-5 w-5" />
-              {label}
+              {label[lang]}
             </NavLink>
           ))}
         </div>

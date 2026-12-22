@@ -179,7 +179,7 @@ export function PrayPage() {
           <Button
             key={set}
             variant="outline"
-            className="h-auto py-3"
+            className="h-auto whitespace-normal break-words py-3 text-center leading-snug"
             onClick={() => setSelected({ set, startIndex: 0 })}
           >
             {lang === 'ml' ? ROSARY_MYSTERIES[set].titleMl : ROSARY_MYSTERIES[set].title}
@@ -194,7 +194,7 @@ export function PrayPage() {
           <Button
             key={novena.id}
             variant="outline"
-            className="h-auto py-3"
+            className="h-auto whitespace-normal break-words py-3 text-center leading-snug"
             onClick={() => setSelectedNovena(novena)}
           >
             {novena.name[lang]}

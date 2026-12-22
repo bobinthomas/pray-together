@@ -6,6 +6,7 @@ import { AuthProvider } from '@/features/auth/AuthProvider'
 import { ProtectedRoute } from '@/features/auth/ProtectedRoute'
 
 const HomePage = lazy(() => import('@/app/HomePage').then((m) => ({ default: m.HomePage })))
+const PrayPage = lazy(() => import('@/app/PrayPage').then((m) => ({ default: m.PrayPage })))
 const LoginPage = lazy(() => import('@/app/LoginPage').then((m) => ({ default: m.LoginPage })))
 const SignupPage = lazy(() => import('@/app/SignupPage').then((m) => ({ default: m.SignupPage })))
 const OnboardingPage = lazy(() => import('@/app/OnboardingPage').then((m) => ({ default: m.OnboardingPage })))
@@ -53,6 +54,7 @@ export function AppRouter() {
               }
             >
               <Route index element={<HomePage />} />
+              <Route path="pray" element={<PrayPage />} />
               <Route path="groups" element={<GroupsPage />} />
               <Route path="groups/new" element={<CreateGroupPage />} />
               <Route path="groups/:id" element={<GroupDetailPage />} />

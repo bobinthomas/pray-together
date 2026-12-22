@@ -3,6 +3,28 @@ import { Pause, Play } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { GUIDED_AUDIO_OPTIONS, ROSARY_MYSTERIES, type MysterySet } from '@/lib/constants'
+import { useLang } from '@/lib/language'
+
+const UI = {
+  en: {
+    previous: 'Previous',
+    next: 'Next',
+    mysteryCount: (n: number, total: number) => `Mystery ${n} of ${total}`,
+    guidedAudio: 'Guided Rosary audio',
+    endSession: 'End session',
+    play: 'Play',
+    pause: 'Pause',
+  },
+  ml: {
+    previous: 'മുൻപത്തേത്',
+    next: 'അടുത്തത്',
+    mysteryCount: (n: number, total: number) => `രഹസ്യം ${n} / ${total}`,
+    guidedAudio: 'ജപമാല ഓഡിയോ',
+    endSession: 'സെഷൻ അവസാനിപ്പിക്കുക',
+    play: 'പ്ലേ ചെയ്യുക',
+    pause: 'നിർത്തുക',
+  },
+} as const
 
 export function AsyncPrayerPlayer({
   audioUrl,
@@ -11,12 +33,16 @@ export function AsyncPrayerPlayer({
   audioUrl?: string
   onComplete?: () => void
 }) {
+  const [lang] = useLang()
+  const t = UI[lang]
   const audioRef = useRef<HTMLAudioElement>(null)
   const [playing, setPlaying] = useState(false)
   const [selected, setSelected] = useState<(typeof GUIDED_AUDIO_OPTIONS)[number]>(GUIDED_AUDIO_OPTIONS[0])
   const [mysteryIndex, setMysteryIndex] = useState(0)
 
   const mysteries = ROSARY_MYSTERIES[selected.mysterySet as MysterySet]
+  const title = lang === 'ml' ? mysteries.titleMl : mysteries.title
+  const names = lang === 'ml' ? mysteries.mysteriesMl : mysteries.mysteries
   const src = audioUrl ?? selected.url
 
   useEffect(() => {
@@ -42,10 +68,10 @@ export function AsyncPrayerPlayer({
     <div className="space-y-6">
       <Card>
         <CardContent className="space-y-4 p-6 text-center">
-          <p className="text-lg font-medium">{mysteries.title}</p>
-          <p className="text-primary">{mysteries.mysteries[mysteryIndex]}</p>
+          <p className="text-lg font-medium">{title}</p>
+          <p className="text-primary">{names[mysteryIndex]}</p>
           <p className="text-sm text-muted-foreground">
-            Mystery {mysteryIndex + 1} of {mysteries.mysteries.length}
+            {t.mysteryCount(mysteryIndex + 1, names.length)}
           </p>
           <div className="flex justify-center gap-2">
             <Button
@@ -54,15 +80,15 @@ export function AsyncPrayerPlayer({
               disabled={mysteryIndex === 0}
               onClick={() => setMysteryIndex((i) => i - 1)}
             >
-              Previous
+              {t.previous}
             </Button>
             <Button
               variant="outline"
               size="sm"
-              disabled={mysteryIndex >= mysteries.mysteries.length - 1}
+              disabled={mysteryIndex >= names.length - 1}
               onClick={() => setMysteryIndex((i) => i + 1)}
             >
-              Next
+              {t.next}
             </Button>
           </div>
         </CardContent>
@@ -70,38 +96,46 @@ export function AsyncPrayerPlayer({
 
       {!audioUrl && (
         <div className="flex flex-wrap justify-center gap-2">
-          {GUIDED_AUDIO_OPTIONS.map((option) => (
-            <Button
-              key={option.id}
-              size="sm"
-              variant={selected.id === option.id ? 'default' : 'outline'}
-              onClick={() => {
-                setSelected(option)
-                setMysteryIndex(0)
-                setPlaying(false)
-                if (audioRef.current) {
-                  audioRef.current.pause()
-                  audioRef.current.load()
-                }
-              }}
-            >
-              {option.label}
-            </Button>
-          ))}
+          {GUIDED_AUDIO_OPTIONS.map((option) => {
+            const set = ROSARY_MYSTERIES[option.mysterySet as MysterySet]
+            return (
+              <Button
+                key={option.id}
+                size="sm"
+                variant={selected.id === option.id ? 'default' : 'outline'}
+                onClick={() => {
+                  setSelected(option)
+                  setMysteryIndex(0)
+                  setPlaying(false)
+                  if (audioRef.current) {
+                    audioRef.current.pause()
+                    audioRef.current.load()
+                  }
+                }}
+              >
+                {lang === 'ml' ? set.titleMl : set.title}
+              </Button>
+            )
+          })}
         </div>
       )}
 
       <div className="flex flex-col items-center gap-4">
         <audio ref={audioRef} src={src} preload="metadata" />
-        <Button size="lg" className="h-16 w-16 rounded-full" onClick={togglePlay}>
+        <Button
+          size="lg"
+          className="h-16 w-16 rounded-full"
+          onClick={togglePlay}
+          aria-label={playing ? t.pause : t.play}
+        >
           {playing ? <Pause className="h-6 w-6" /> : <Play className="h-6 w-6" />}
         </Button>
-        <p className="text-sm text-muted-foreground">Guided Rosary audio</p>
+        <p className="text-sm text-muted-foreground">{t.guidedAudio}</p>
       </div>
 
       {onComplete && (
         <Button variant="secondary" className="w-full" onClick={onComplete}>
-          End session
+          {t.endSession}
         </Button>
       )}
     </div>

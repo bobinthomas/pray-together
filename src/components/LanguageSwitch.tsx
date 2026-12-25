@@ -10,7 +10,7 @@ export function LanguageSwitch({
 }) {
   return (
     <div
-      className="inline-flex rounded-full border border-border bg-card p-0.5"
+      className="inline-flex rounded-full border border-input bg-card p-0.5"
       role="group"
       aria-label={lang === 'ml' ? 'ഭാഷ' : 'Language'}
     >
@@ -21,7 +21,7 @@ export function LanguageSwitch({
           onClick={() => onChange(code)}
           aria-pressed={lang === code}
           className={cn(
-            'rounded-full px-3 py-1 text-xs font-medium transition-colors',
+            'min-h-10 rounded-full px-3 py-1 text-sm font-medium transition-colors',
             lang === code
               ? 'bg-primary text-primary-foreground'
               : 'text-muted-foreground hover:text-foreground',

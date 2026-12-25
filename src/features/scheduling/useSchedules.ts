@@ -21,6 +21,25 @@ export function useGroupSchedules(groupId: string | undefined) {
   return { schedules }
 }
 
+export function useGroupSessions(groupId: string | undefined) {
+  const [sessions, setSessions] = useState<Session[]>([])
+
+  useEffect(() => {
+    if (!groupId || !isSupabaseConfigured) return
+    requireSupabase()
+      .from('sessions')
+      .select('*')
+      .eq('group_id', groupId)
+      .gte('ends_at', new Date().toISOString())
+      .in('status', ['scheduled', 'live'])
+      .order('starts_at', { ascending: true })
+      .limit(5)
+      .then(({ data }) => setSessions(data ?? []))
+  }, [groupId])
+
+  return { sessions }
+}
+
 export function useUpcomingSessions() {
   const [sessions, setSessions] = useState<Session[]>([])
   const [loading, setLoading] = useState(true)
@@ -37,7 +56,8 @@ export function useUpcomingSessions() {
     const { data } = await client
       .from('sessions')
       .select('*')
-      .gte('starts_at', now)
+      // Compare the end time, so a session stays listed while people can still join it.
+      .gte('ends_at', now)
       .in('status', ['scheduled', 'live'])
       .order('starts_at', { ascending: true })
       .limit(20)

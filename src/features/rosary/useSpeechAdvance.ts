@@ -53,6 +53,10 @@ function getSpeechRecognitionCtor(): SpeechRecognitionCtor | null {
   return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null
 }
 
+export function isSpeechSupported(): boolean {
+  return getSpeechRecognitionCtor() !== null
+}
+
 export type SpeechErrorCode = 'blocked' | 'start' | 'network' | 'stopped'
 
 export interface SpeechAdvanceState {
@@ -81,6 +85,7 @@ export function useSpeechAdvance({
   matchMode,
   onAdvance,
   lang = 'en-IN',
+  attempt = 0,
 }: {
   enabled: boolean
   /** Unique id of the current step. A change clears heard words. */
@@ -89,13 +94,15 @@ export function useSpeechAdvance({
   matchMode: MatchMode
   onAdvance: () => void
   lang?: string
+  /** Change this number to start the microphone again after an error. */
+  attempt?: number
 }): SpeechAdvanceState {
   const [listening, setListening] = useState(false)
   const [interim, setInterim] = useState('')
   const [heard, setHeard] = useState('')
   const [error, setError] = useState<SpeechErrorCode | null>(null)
   const [onDevice, setOnDevice] = useState(false)
-  const supported = getSpeechRecognitionCtor() !== null
+  const supported = isSpeechSupported()
 
   const anchorsRef = useRef(anchors)
   anchorsRef.current = anchors
@@ -253,6 +260,7 @@ export function useSpeechAdvance({
 
     recognition.onresult = (event) => {
       if (stopped) return
+      setError(null)
       const currentAnchors = anchorsRef.current
       const startMode = matchModeRef.current === 'start'
       const activeIndex = event.results.length - 1
@@ -333,7 +341,7 @@ export function useSpeechAdvance({
       setListening(false)
       setOnDevice(false)
     }
-  }, [enabled, lang])
+  }, [enabled, lang, attempt])
 
   return {
     supported,

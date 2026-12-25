@@ -12,7 +12,13 @@ function readLang(): RosaryLang {
   }
 }
 
+/** Tell the browser and screen readers which language the page uses. */
+function applyDocumentLang(lang: RosaryLang) {
+  if (typeof document !== 'undefined') document.documentElement.lang = lang
+}
+
 let currentLang: RosaryLang = readLang()
+applyDocumentLang(currentLang)
 const listeners = new Set<() => void>()
 
 export function getLang(): RosaryLang {
@@ -21,6 +27,7 @@ export function getLang(): RosaryLang {
 
 export function setStoredLang(lang: RosaryLang) {
   currentLang = lang
+  applyDocumentLang(lang)
   try {
     localStorage.setItem(LANG_KEY, lang)
   } catch {

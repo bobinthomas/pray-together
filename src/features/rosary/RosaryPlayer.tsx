@@ -1,10 +1,12 @@
-import { useEffect, useMemo, useState } from 'react'
-import { ChevronLeft, ChevronRight, Mic, MicOff, RotateCcw, Square, Volume2 } from 'lucide-react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { ChevronLeft, ChevronRight, Pause, Play, RotateCcw, Square, Volume2 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Switch } from '@/components/ui/switch'
+import { ConfirmDialog, Sheet } from '@/components/ui/dialog'
 import { LanguageSwitch } from '@/components/LanguageSwitch'
 import { ROSARY_MYSTERIES, type MysterySet } from '@/lib/constants'
 import { cn } from '@/lib/utils'
@@ -17,7 +19,12 @@ import {
   type RosaryLang,
   type RosaryStep,
 } from '@/features/rosary/rosary'
-import { useSpeechAdvance, type SpeechErrorCode } from '@/features/rosary/useSpeechAdvance'
+import { useSpeechAdvance } from '@/features/rosary/useSpeechAdvance'
+import { VoiceStatus } from '@/features/rosary/VoiceStatus'
+import { ModePicker } from '@/features/rosary/ModePicker'
+import { readPrayerMode, savePrayerMode, type PrayerMode } from '@/features/rosary/mode'
+import { readLargeText, saveLargeText } from '@/features/prayers/largeText'
+import { PlayerShell } from '@/features/prayers/PlayerShell'
 import { clearProgress, saveProgress } from '@/features/rosary/progress'
 
 type BeadState = 'done' | 'current' | 'upcoming'
@@ -26,27 +33,6 @@ function beadState(stepIndex: number, currentIndex: number): BeadState {
   if (stepIndex < currentIndex) return 'done'
   if (stepIndex === currentIndex) return 'current'
   return 'upcoming'
-}
-
-const ERROR_MESSAGES: Record<RosaryLang, Record<SpeechErrorCode, string>> = {
-  en: {
-    blocked:
-      'Microphone permission is blocked. Allow it in your browser, then turn voice tracking on again.',
-    start:
-      'Microphone did not start. Check microphone access for this site, then turn voice tracking on again.',
-    network: 'The browser speech service is not reachable. Tap Next to continue, or try again.',
-    stopped: 'Voice tracking stopped. Tap Next to continue, or turn voice tracking off and on.',
-  },
-  ml: {
-    blocked:
-      'മൈക്രോഫോണിനുള്ള അനുമതി തടഞ്ഞിരിക്കുന്നു. ബ്രൗസറിൽ അനുമതി നൽകി, വീണ്ടും ശബ്ദ ട്രാക്കിംഗ് ഓൺ ചെയ്യുക.',
-    start:
-      'മൈക്രോഫോൺ തുടങ്ങിയില്ല. ഈ സൈറ്റിന് മൈക്രോഫോൺ അനുമതി ഉണ്ടോ എന്ന് പരിശോധിച്ച്, വീണ്ടും ഓൺ ചെയ്യുക.',
-    network:
-      'ബ്രൗസറിന്റെ സ്പീച്ച് സേവനം ലഭ്യമല്ല. തുടരാൻ അടുത്തത് അമർത്തുക, അല്ലെങ്കിൽ വീണ്ടും ശ്രമിക്കുക.',
-    stopped:
-      'ശബ്ദ ട്രാക്കിംഗ് നിന്നു. തുടരാൻ അടുത്തത് അമർത്തുക, അല്ലെങ്കിൽ ഓഫ് ചെയ്ത് വീണ്ടും ഓൺ ചെയ്യുക.',
-  },
 }
 
 const UI = {
@@ -59,22 +45,21 @@ const UI = {
     percent: (p: number) => `${p}% prayed`,
     mysteryBody:
       'Rest a moment with this mystery. Then pray the Our Father to begin the decade.',
-    voiceTracking: 'Voice tracking',
-    quietTracking: 'Quiet mode',
-    quietHint: 'Moves on after a set time with a soft chime.',
+    settings: 'Settings',
+    howToMove: 'How do you want to move on?',
+    timed: 'Moves on by itself.',
+    paused: 'Paused',
+    reading: 'Reading aloud',
+    pause: 'Pause',
+    resume: 'Resume',
+    language: 'Language',
+    done: 'Done',
+    restartTitle: 'Start again from the beginning?',
+    restartDesc: 'You will lose your place in this Rosary.',
+    keepPraying: 'Keep praying',
     largeText: 'Large text',
     listen: 'Listen',
     stopListening: 'Stop',
-    unsupported: 'Not available in this browser. Tap Next to advance.',
-    notActive: 'Voice tracking is not active. Tap Next, or turn it off and on.',
-    listening:
-      'Listening. Words highlight as you speak, and the screen moves on when the prayer ends.',
-    allowing: 'Allow microphone access if your browser asks…',
-    off: 'Off. Tap Next to advance, or turn voice tracking on.',
-    on: 'On',
-    offLabel: 'Off',
-    hintStart: (hint: string) => `Say “${hint}” to begin the mystery.`,
-    hintEnd: (hint: string) => `Say “${hint}” to finish this prayer.`,
     privacy:
       "Voice uses your browser's speech service. The app does not record or store your audio.",
     privacyOnDevice: 'Voice is recognized on this device. The app does not record or store your audio.',
@@ -101,23 +86,21 @@ const UI = {
     percent: (p: number) => `${p}% പ്രാർത്ഥിച്ചു`,
     mysteryBody:
       'ഈ രഹസ്യത്തെക്കുറിച്ച് ഒരു നിമിഷം ധ്യാനിക്കുക. പിന്നെ ദശകം തുടങ്ങാൻ സ്വർഗ്ഗസ്ഥനായ ഞങ്ങളുടെ പിതാവിനെ ചൊല്ലുക.',
-    voiceTracking: 'ശബ്ദ ട്രാക്കിംഗ്',
-    quietTracking: 'നിശ്ശബ്ദ മോഡ്',
-    quietHint: 'സമയം കഴിയുമ്പോൾ മൃദുവായ ശബ്ദത്തോടെ അടുത്ത ഘട്ടത്തിലേക്ക് നീങ്ങും.',
+    settings: 'ക്രമീകരണം',
+    howToMove: 'എങ്ങനെ മുന്നോട്ട് നീങ്ങണം?',
+    timed: 'തനിയെ മുന്നോട്ട് നീങ്ങും.',
+    paused: 'നിർത്തിവെച്ചു',
+    reading: 'ഉറക്കെ വായിക്കുന്നു',
+    pause: 'നിർത്തിവെക്കുക',
+    resume: 'തുടരുക',
+    language: 'ഭാഷ',
+    done: 'ശരി',
+    restartTitle: 'തുടക്കം മുതൽ വീണ്ടും തുടങ്ങണോ?',
+    restartDesc: 'ഈ ജപമാലയിൽ നിങ്ങൾ എത്തിയ സ്ഥാനം നഷ്ടപ്പെടും.',
+    keepPraying: 'പ്രാർത്ഥന തുടരുക',
     largeText: 'വലിയ അക്ഷരങ്ങൾ',
     listen: 'കേൾക്കുക',
     stopListening: 'നിർത്തുക',
-    unsupported: 'ഈ ബ്രൗസറിൽ ലഭ്യമല്ല. മുന്നോട്ട് പോകാൻ അടുത്തത് അമർത്തുക.',
-    notActive:
-      'ശബ്ദ ട്രാക്കിംഗ് നിലവിൽ ഇല്ല. അടുത്തത് അമർത്തുക, അല്ലെങ്കിൽ ഓഫ് ചെയ്ത് വീണ്ടും ഓൺ ചെയ്യുക.',
-    listening:
-      'കേൾക്കുന്നു. നിങ്ങൾ സംസാരിക്കുമ്പോൾ വാക്കുകൾ തെളിയും. പ്രാർത്ഥന കഴിയുമ്പോൾ അടുത്ത ഘട്ടത്തിലേക്ക് നീങ്ങും.',
-    allowing: 'ബ്രൗസർ ചോദിച്ചാൽ മൈക്രോഫോണിന് അനുമതി നൽകുക…',
-    off: 'ഓഫ്. മുന്നോട്ട് പോകാൻ അടുത്തത് അമർത്തുക, അല്ലെങ്കിൽ ശബ്ദ ട്രാക്കിംഗ് ഓൺ ചെയ്യുക.',
-    on: 'ഓൺ',
-    offLabel: 'ഓഫ്',
-    hintStart: (hint: string) => `ഈ രഹസ്യം തുടങ്ങാൻ “${hint}” എന്ന് പറയുക.`,
-    hintEnd: (hint: string) => `ഈ പ്രാർത്ഥന തീർക്കാൻ “${hint}” എന്ന് പറയുക.`,
     privacy:
       'ശബ്ദം ബ്രൗസറിന്റെ സ്പീച്ച് സേവനം ഉപയോഗിക്കുന്നു. ഈ ആപ്പ് നിങ്ങളുടെ ഓഡിയോ റെക്കോർഡ് ചെയ്യുന്നില്ല, സൂക്ഷിക്കുന്നില്ല.',
     privacyOnDevice:
@@ -137,24 +120,6 @@ const UI = {
     chooseMystery: 'മറ്റൊരു രഹസ്യം തിരഞ്ഞെടുക്കുക',
   },
 } as const
-
-const LARGE_TEXT_KEY = 'rosary-large-text'
-
-function readLargeText(): boolean {
-  try {
-    return localStorage.getItem(LARGE_TEXT_KEY) === '1'
-  } catch {
-    return false
-  }
-}
-
-function saveLargeText(value: boolean) {
-  try {
-    localStorage.setItem(LARGE_TEXT_KEY, value ? '1' : '0')
-  } catch {
-    // Storage is not available.
-  }
-}
 
 /** Rough time needed to say the prayer aloud, at about 2 words per second. */
 function stepDurationMs(step: RosaryStep): number {
@@ -207,6 +172,7 @@ export function RosaryPlayer({
   allowVoice = true,
   kidsMode = false,
   persist = true,
+  controls,
   onStepChange,
 }: {
   mysterySet: MysterySet
@@ -221,14 +187,22 @@ export function RosaryPlayer({
   kidsMode?: boolean
   /** Save the bead position for "Continue" on the prayer page. */
   persist?: boolean
+  /** Extra controls pinned at the bottom, such as the live room buttons. */
+  controls?: ReactNode
   onStepChange?: (index: number) => void
 }) {
   const t = UI[lang]
   const steps = useMemo(() => buildRosarySteps(mysterySet, lang), [mysterySet, lang])
   const [localIndex, setLocalIndex] = useState(initialIndex)
   const [completed, setCompleted] = useState(false)
-  const [voiceEnabled, setVoiceEnabled] = useState(false)
-  const [quietMode, setQuietMode] = useState(false)
+  const [mode, setMode] = useState<PrayerMode>(() => {
+    if (readOnly || !persist) return 'tap'
+    return readPrayerMode() ?? 'tap'
+  })
+  const [paused, setPaused] = useState(false)
+  const [attempt, setAttempt] = useState(0)
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const [confirmRestart, setConfirmRestart] = useState(false)
   const [speaking, setSpeaking] = useState(false)
   const [largeText, setLargeText] = useState(readLargeText)
   const [decadeIntentions, setDecadeIntentions] = useState<Record<number, string>>({})
@@ -242,14 +216,21 @@ export function RosaryPlayer({
   const childNote =
     kidsMode && step.mysteryIndex !== null ? CHILD_NOTES[lang][mysterySet][step.mysteryIndex] : null
 
-  const { supported, listening, interim, heard, error, onDevice } = useSpeechAdvance({
-    enabled: voiceEnabled && !completed && allowVoice && !readOnly,
+  const voiceMode = mode === 'voice' && allowVoice && !readOnly
+  const timedMode = mode === 'timed' && !readOnly
+  // Reading aloud pauses both modes, so the app does not hear itself.
+  const running = !paused && !speaking && !completed
+
+  const speech = useSpeechAdvance({
+    enabled: voiceMode && running && !settingsOpen && !confirmRestart,
     stepId: step.id,
     anchors: step.anchors,
     matchMode: step.matchMode,
     onAdvance: advance,
     lang: speechLang,
+    attempt,
   })
+  const { supported, heard } = speech
 
   const prayerTokens = useMemo(
     () => (step.prayer ? tokenizePrayerText(step.prayer.text) : []),
@@ -273,16 +254,16 @@ export function RosaryPlayer({
     }
   }, [])
 
-  // Quiet mode: move on after a set time and play a soft chime.
+  // Timed mode: move on after a set time and play a soft chime.
   useEffect(() => {
-    if (!quietMode || completed || readOnly) return
+    if (!timedMode || !running || settingsOpen || confirmRestart) return
     const timer = window.setTimeout(() => {
       playChime()
       advance()
     }, stepDurationMs(step))
     return () => window.clearTimeout(timer)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [quietMode, completed, readOnly, step])
+  }, [timedMode, running, settingsOpen, confirmRestart, step])
 
   function goToStep(next: number) {
     if (stepIndex === undefined || stepIndex === null) setLocalIndex(next)
@@ -291,9 +272,8 @@ export function RosaryPlayer({
 
   function advance() {
     if (index >= steps.length - 1) {
+      stopSpeaking()
       setCompleted(true)
-      setVoiceEnabled(false)
-      setQuietMode(false)
       clearProgress()
       return
     }
@@ -317,33 +297,19 @@ export function RosaryPlayer({
   function restart() {
     setLocalIndex(0)
     setCompleted(false)
-    setVoiceEnabled(false)
-    setQuietMode(false)
+    setPaused(false)
     stopSpeaking()
     setDecadeIntentions({})
     clearProgress()
     onStepChange?.(0)
   }
 
-  function toggleVoice() {
-    const next = !voiceEnabled
-    setVoiceEnabled(next)
-    if (next) {
-      setQuietMode(false)
-      setSpeaking(false)
-      if ('speechSynthesis' in window) window.speechSynthesis.cancel()
-    }
-  }
-
-  function toggleQuiet() {
-    const next = !quietMode
-    setQuietMode(next)
-    if (next) {
-      setVoiceEnabled(false)
-      setSpeaking(false)
-      if ('speechSynthesis' in window) window.speechSynthesis.cancel()
-      unlockAudio()
-    }
+  function changeMode(next: PrayerMode) {
+    setMode(next)
+    setPaused(false)
+    stopSpeaking()
+    if (persist) savePrayerMode(next)
+    if (next === 'timed') unlockAudio()
   }
 
   function toggleLargeText() {
@@ -361,8 +327,6 @@ export function RosaryPlayer({
       return
     }
     synth.cancel()
-    setVoiceEnabled(false)
-    setQuietMode(false)
     const text = step.prayer ? step.prayer.text : `${step.title}. ${t.mysteryBody}`
     const utterance = new SpeechSynthesisUtterance(text)
     utterance.lang = speechLang
@@ -392,6 +356,7 @@ export function RosaryPlayer({
             </div>
           </CardContent>
         </Card>
+        {controls}
       </div>
     )
   }
@@ -421,35 +386,67 @@ export function RosaryPlayer({
     return 'upcoming'
   }
 
-  return (
-    <div className="space-y-4 px-4 py-6">
-      <div className="flex items-center justify-between gap-2">
-        <Badge variant="accent">{mysteryTitle}</Badge>
-        {!readOnly && (
-          <div className="flex items-center gap-1.5">
+  const footer = (
+    <>
+      {voiceMode && supported && (paused || speaking) ? (
+        <p className="text-sm text-muted-foreground">{speaking ? t.reading : t.paused}</p>
+      ) : voiceMode ? (
+        <VoiceStatus
+          speech={speech}
+          hint={step.hint}
+          matchMode={step.matchMode}
+          onRetry={() => setAttempt((n) => n + 1)}
+        />
+      ) : timedMode ? (
+        <p className="text-sm text-muted-foreground">{speaking ? t.reading : paused ? t.paused : t.timed}</p>
+      ) : null}
+      {!readOnly && (
+        <div className="flex gap-3">
+          <Button
+            variant="outline"
+            size="lg"
+            className="px-4"
+            onClick={goBack}
+            disabled={index === 0}
+          >
+            {!voiceMode && !timedMode && <ChevronLeft className="h-5 w-5" />} {t.back}
+          </Button>
+          {((voiceMode && supported) || timedMode) && (
             <Button
-              type="button"
-              size="sm"
-              variant={largeText ? 'default' : 'outline'}
-              className="h-7 px-2 text-xs"
-              aria-pressed={largeText}
-              aria-label={t.largeText}
-              onClick={toggleLargeText}
+              variant="outline"
+              size="lg"
+              className="px-4"
+              onClick={() => setPaused((p) => !p)}
+              aria-label={paused ? t.resume : t.pause}
             >
-              Aa
+              {paused ? <Play className="h-5 w-5" /> : <Pause className="h-5 w-5" />}
             </Button>
-            <LanguageSwitch lang={lang} onChange={onLangChange} />
-          </div>
-        )}
-      </div>
+          )}
+          <Button size="lg" className="min-w-0 flex-1 px-3" onClick={advance}>
+            {isLastStep ? t.finish : step.kind === 'mystery' ? t.beginDecade : t.next}
+            <ChevronRight className="h-5 w-5" />
+          </Button>
+        </div>
+      )}
+      {controls}
+    </>
+  )
 
+  return (
+    <PlayerShell
+      onClose={onExit}
+      onSettings={() => setSettingsOpen(true)}
+      percent={percent}
+      scrollKey={step.id}
+      footer={footer}
+    >
       <p className="sr-only" aria-live="polite">
-        {step.title}. {step.subtitle}. {beadLabel}
+        {step.title}. {step.subtitle}. {beadLabel}. {t.percent(percent)}
       </p>
 
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold text-primary">{step.title}</h1>
-        <span className="shrink-0 text-xs text-muted-foreground">
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="text-2xl font-semibold leading-snug text-primary">{step.title}</h1>
+        <span className="shrink-0 text-sm text-muted-foreground">
           {step.phase === 'opening'
             ? t.opening
             : step.phase === 'closing'
@@ -457,7 +454,9 @@ export function RosaryPlayer({
               : t.decade((step.decadeIndex ?? 0) + 1)}
         </span>
       </div>
-      <p className="text-sm text-muted-foreground">{step.subtitle}</p>
+      <p className="!mt-1 text-sm text-muted-foreground">
+        {mysteryTitle} · {step.subtitle}
+      </p>
 
       <div className="flex justify-center gap-2" aria-hidden="true">
         {mysteries.mysteries.map((name, m) => {
@@ -469,7 +468,7 @@ export function RosaryPlayer({
                 'flex h-7 w-7 items-center justify-center rounded-full text-xs font-medium transition-colors',
                 state === 'done' && 'bg-accent text-accent-foreground',
                 state === 'current' && 'bg-primary text-primary-foreground',
-                state === 'upcoming' && 'bg-muted text-muted-foreground',
+                state === 'upcoming' && 'border border-input bg-card text-muted-foreground',
               )}
             >
               {m + 1}
@@ -479,7 +478,7 @@ export function RosaryPlayer({
       </div>
 
       <div
-        className="flex flex-wrap items-center justify-center gap-2.5 py-2"
+        className="flex flex-wrap items-center justify-center gap-2 py-2"
         role="img"
         aria-label={beadLabel}
       >
@@ -494,26 +493,17 @@ export function RosaryPlayer({
                 'rounded-full border-2 transition-all duration-300',
                 large ? 'h-6 w-6' : 'h-4 w-4',
                 largeText && 'border-[3px]',
-                state === 'done' && (largeText ? 'border-primary bg-primary' : 'border-accent bg-accent'),
+                state === 'done' &&
+                  (largeText ? 'border-primary bg-primary' : 'border-accent-strong bg-accent'),
                 state === 'current' &&
                   (largeText
                     ? 'scale-125 border-primary bg-primary ring-2 ring-primary'
-                    : 'scale-125 border-primary bg-primary/20 ring-2 ring-primary/20'),
-                state === 'upcoming' && (largeText ? 'border-primary bg-background' : 'border-border bg-background'),
+                    : 'scale-125 border-primary bg-primary ring-2 ring-primary/30'),
+                state === 'upcoming' && (largeText ? 'border-primary bg-card' : 'border-input bg-card'),
               )}
             />
           )
         })}
-      </div>
-
-      <div className="space-y-1">
-        <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
-          <div
-            className="h-full rounded-full bg-accent transition-all duration-500"
-            style={{ width: `${percent}%` }}
-          />
-        </div>
-        <p className="text-right text-xs text-muted-foreground">{t.percent(percent)}</p>
       </div>
 
       <Card>
@@ -527,8 +517,8 @@ export function RosaryPlayer({
               )}
               <p
                 className={cn(
-                  'leading-relaxed',
                   largeText ? 'text-2xl' : kidsMode ? 'text-xl' : 'text-lg',
+                  'break-words leading-relaxed',
                 )}
               >
                 {prayerTokens.map((token, i) =>
@@ -541,7 +531,7 @@ export function RosaryPlayer({
                         'rounded-sm transition-colors duration-150',
                         spokenWords.has(token.wordIndex) &&
                           'bg-accent/30 font-medium text-primary',
-                        !spokenWords.has(token.wordIndex) && voiceEnabled && 'text-muted-foreground',
+                        !spokenWords.has(token.wordIndex) && voiceMode && supported && 'text-muted-foreground',
                       )}
                     >
                       {token.text}
@@ -566,8 +556,9 @@ export function RosaryPlayer({
             <>
               <p
                 className={cn(
-                  'leading-relaxed text-muted-foreground',
+                  'text-muted-foreground',
                   kidsMode || largeText ? 'text-xl' : 'text-base',
+                  'break-words leading-relaxed',
                 )}
               >
                 <span className="font-medium text-foreground">{step.title}.</span>{' '}
@@ -597,107 +588,62 @@ export function RosaryPlayer({
         </CardContent>
       </Card>
 
-      {!readOnly && (
-        <Card>
-          <CardContent className="space-y-3 p-4">
-            {allowVoice && (
-              <>
-                <div className="flex items-center justify-between gap-3">
-                  <div>
-                    <p className="font-medium">{t.voiceTracking}</p>
-                    <p className="text-xs text-muted-foreground" role="status">
-                      {!supported
-                        ? t.unsupported
-                        : voiceEnabled
-                          ? error
-                            ? t.notActive
-                            : listening
-                              ? t.listening
-                              : t.allowing
-                          : t.off}
-                    </p>
-                  </div>
-                  <Button
-                    variant={voiceEnabled ? 'default' : 'outline'}
-                    size="sm"
-                    onClick={toggleVoice}
-                    disabled={!supported}
-                    aria-pressed={voiceEnabled}
-                    className="shrink-0"
-                  >
-                    {voiceEnabled ? <Mic className="h-4 w-4" /> : <MicOff className="h-4 w-4" />}
-                    {voiceEnabled ? t.on : t.offLabel}
-                  </Button>
-                </div>
-
-                {voiceEnabled && !error && (
-                  <p className="flex items-center gap-2 text-xs text-muted-foreground">
-                    <span
-                      className={cn(
-                        'h-2 w-2 rounded-full',
-                        listening ? 'animate-pulse bg-accent' : 'bg-muted-foreground',
-                      )}
-                    />
-                    {step.matchMode === 'start' ? t.hintStart(step.hint) : t.hintEnd(step.hint)}
-                  </p>
-                )}
-
-                {voiceEnabled && interim && (
-                  <p className="truncate text-xs italic text-muted-foreground">“{interim}”</p>
-                )}
-
-                {error && (
-                  <p className="text-xs text-destructive" role="alert">
-                    {ERROR_MESSAGES[lang][error]}
-                  </p>
-                )}
-              </>
-            )}
-
+      <Sheet open={settingsOpen} onOpenChange={setSettingsOpen} title={t.settings}>
+        <div className="space-y-6">
+          {!readOnly && (
+            <section>
+              <h3 className="mb-3 font-medium">{t.howToMove}</h3>
+              <ModePicker
+                value={mode}
+                options={allowVoice ? ['voice', 'tap', 'timed'] : ['tap', 'timed']}
+                onChange={changeMode}
+              />
+              {allowVoice && (
+                <p className="mt-3 text-xs text-muted-foreground">
+                  {speech.onDevice ? t.privacyOnDevice : t.privacy}
+                </p>
+              )}
+            </section>
+          )}
+          <div className="flex items-center justify-between gap-3">
+            <Label htmlFor="large-text" className="text-base">
+              {t.largeText}
+            </Label>
+            <Switch id="large-text" checked={largeText} onCheckedChange={toggleLargeText} />
+          </div>
+          {!readOnly && (
             <div className="flex items-center justify-between gap-3">
-              <div>
-                <p className="font-medium">{t.quietTracking}</p>
-                <p className="text-xs text-muted-foreground">{t.quietHint}</p>
-              </div>
-              <Button
-                variant={quietMode ? 'default' : 'outline'}
-                size="sm"
-                onClick={toggleQuiet}
-                aria-pressed={quietMode}
-                className="shrink-0"
-              >
-                {quietMode ? t.on : t.offLabel}
-              </Button>
+              <span className="font-medium">{t.language}</span>
+              <LanguageSwitch lang={lang} onChange={onLangChange} />
             </div>
-
-            {allowVoice && (
-              <p className="text-[11px] text-muted-foreground">
-                {onDevice ? t.privacyOnDevice : t.privacy}
-              </p>
-            )}
-          </CardContent>
-        </Card>
-      )}
-
-      {!readOnly && (
-        <>
-          <div className="grid grid-cols-2 gap-3">
-            <Button variant="outline" size="lg" onClick={goBack} disabled={index === 0}>
-              <ChevronLeft className="h-4 w-4" /> {t.back}
+          )}
+          <Button size="lg" className="w-full" onClick={() => setSettingsOpen(false)}>
+            {t.done}
+          </Button>
+          {!readOnly && (
+            <Button
+              variant="ghost"
+              className="w-full text-destructive"
+              onClick={() => {
+                setSettingsOpen(false)
+                setConfirmRestart(true)
+              }}
+            >
+              <RotateCcw className="h-4 w-4" /> {t.restart}
             </Button>
-            <Button size="lg" onClick={advance}>
-              {isLastStep ? t.finish : step.kind === 'mystery' ? t.beginDecade : t.next}
-              <ChevronRight className="h-4 w-4" />
-            </Button>
-          </div>
+          )}
+        </div>
+      </Sheet>
 
-          <div className="text-center">
-            <Button variant="ghost" size="sm" onClick={restart}>
-              <RotateCcw className="h-3.5 w-3.5" /> {t.restart}
-            </Button>
-          </div>
-        </>
-      )}
-    </div>
+      <ConfirmDialog
+        open={confirmRestart}
+        onOpenChange={setConfirmRestart}
+        title={t.restartTitle}
+        description={t.restartDesc}
+        confirmLabel={t.restart}
+        cancelLabel={t.keepPraying}
+        onConfirm={restart}
+      />
+    </PlayerShell>
   )
 }

@@ -66,14 +66,14 @@ export function SchedulePage() {
         <div className="space-y-3">
           {sessions.map((session) => (
             <Card key={session.id}>
-              <CardContent className="flex items-center justify-between gap-3 p-4">
-                <div>
+              <CardContent className="flex flex-wrap items-center justify-between gap-3 p-4">
+                <div className="min-w-40 flex-1">
                   <p className="font-medium">{session.title}</p>
                   <p className="text-sm text-muted-foreground">
                     {formatSessionTime(session.starts_at, profile?.timezone)}
                   </p>
-                  <div className="mt-1 flex gap-2">
-                    <Badge variant="outline">{t.mode[session.mode]}</Badge>
+                  <div className="mt-1 flex flex-wrap gap-2">
+                    {session.status !== 'live' && <Badge variant="outline">{t.mode[session.mode]}</Badge>}
                     <Badge variant={session.status === 'live' ? 'accent' : 'secondary'}>
                       {t.status[session.status]}
                     </Badge>

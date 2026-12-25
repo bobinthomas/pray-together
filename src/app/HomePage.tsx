@@ -77,7 +77,7 @@ export function HomePage() {
       </header>
 
       <div className="mb-3">
-        <Button asChild variant="default" className="h-auto w-full flex-col gap-2 py-4">
+        <Button asChild variant="default" className="h-auto w-full flex-col gap-2 py-5 text-lg">
           <Link to="/pray">
             <Mic className="h-5 w-5" />
             {t.prayNow}
@@ -86,13 +86,13 @@ export function HomePage() {
       </div>
 
       <div className="mb-6 grid grid-cols-2 gap-3">
-        <Button asChild variant="default" className="h-auto flex-col gap-2 py-4">
+        <Button asChild variant="outline" className="h-auto flex-col gap-2 whitespace-normal py-4 text-center">
           <Link to="/groups/new">
             <Plus className="h-5 w-5" />
             {t.startGroup}
           </Link>
         </Button>
-        <Button asChild variant="secondary" className="h-auto flex-col gap-2 py-4">
+        <Button asChild variant="outline" className="h-auto flex-col gap-2 whitespace-normal py-4 text-center">
           <Link to="/groups">
             <Users className="h-5 w-5" />
             {t.findGroup}
@@ -101,9 +101,9 @@ export function HomePage() {
       </div>
 
       <section className="mb-8">
-        <div className="mb-3 flex items-center justify-between">
+        <div className="mb-3 flex items-center justify-between gap-3">
           <h2 className="font-medium">{t.upcoming}</h2>
-          <Link to="/schedule" className="text-sm text-primary">
+          <Link to="/schedule" className="shrink-0 py-2 text-sm font-medium text-primary underline-offset-4 hover:underline">
             {t.viewAll}
           </Link>
         </div>
@@ -114,7 +114,7 @@ export function HomePage() {
             title={t.noSessions}
             description={t.noSessionsDesc}
             action={
-              <Button asChild size="sm">
+              <Button asChild size="sm" variant="outline">
                 <Link to="/groups">{t.browse}</Link>
               </Button>
             }
@@ -123,7 +123,7 @@ export function HomePage() {
           <div className="space-y-3">
             {sessions.slice(0, 3).map((session) => (
               <Card key={session.id}>
-                <CardContent className="flex items-center justify-between p-4">
+                <CardContent className="flex items-center justify-between gap-3 p-4">
                   <div>
                     <p className="font-medium">{session.title}</p>
                     <p className="text-sm text-muted-foreground">
@@ -141,9 +141,9 @@ export function HomePage() {
       </section>
 
       <section>
-        <div className="mb-3 flex items-center justify-between">
+        <div className="mb-3 flex items-center justify-between gap-3">
           <h2 className="font-medium">{t.yourGroups}</h2>
-          <Link to="/groups" className="text-sm text-primary">
+          <Link to="/groups" className="shrink-0 py-2 text-sm font-medium text-primary underline-offset-4 hover:underline">
             {t.discover}
           </Link>
         </div>

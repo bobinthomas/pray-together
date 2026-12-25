@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { Copy, Share2, Users, Calendar, Heart } from 'lucide-react'
+import { ChevronRight, Copy, Share2, Users, Calendar, Heart } from 'lucide-react'
+import { BackLink } from '@/components/BackLink'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -12,7 +13,7 @@ import {
   leaveGroup,
   useGroup,
 } from '@/features/groups/useGroups'
-import { useGroupSchedules } from '@/features/scheduling/useSchedules'
+import { useGroupSchedules, useGroupSessions } from '@/features/scheduling/useSchedules'
 import { useGroupIntentions } from '@/features/intentions/useIntentions'
 import { useLang } from '@/lib/language'
 import { formatSessionTime } from '@/lib/utils'
@@ -31,6 +32,7 @@ const UI = {
     upcoming: 'Upcoming sessions',
     noSessions: 'No sessions scheduled yet.',
     recurring: 'Recurring',
+    live: 'Live now',
     intentions: 'Prayer intentions',
     viewAll: 'View all',
     noIntentions: 'No intentions shared yet.',
@@ -57,6 +59,7 @@ const UI = {
     upcoming: 'വരാനിരിക്കുന്ന സെഷനുകൾ',
     noSessions: 'സെഷനുകൾ ഇതുവരെ ഷെഡ്യൂൾ ചെയ്തിട്ടില്ല.',
     recurring: 'ആവർത്തിക്കുന്നു',
+    live: 'ഇപ്പോൾ ലൈവ്',
     intentions: 'പ്രാർത്ഥനാ ഉദ്ദേശ്യങ്ങൾ',
     viewAll: 'എല്ലാം കാണുക',
     noIntentions: 'ഉദ്ദേശ്യങ്ങൾ ഇതുവരെ പങ്കിട്ടിട്ടില്ല.',
@@ -74,9 +77,10 @@ const UI = {
 
 export function GroupDetailPage() {
   const { id } = useParams<{ id: string }>()
-  const { user } = useAuth()
+  const { user, profile } = useAuth()
   const { group, memberCount, isMember, role, loading, refresh } = useGroup(id)
   const { schedules } = useGroupSchedules(id)
+  const { sessions } = useGroupSessions(id)
   const { intentions } = useGroupIntentions(id)
   const [lang] = useLang()
   const t = UI[lang]
@@ -93,7 +97,12 @@ export function GroupDetailPage() {
   }
 
   if (!group) {
-    return <div className="px-4 py-6 text-center text-muted-foreground">{t.notFound}</div>
+    return (
+      <div className="px-4 py-6">
+        <BackLink to="/groups" />
+        <p className="text-center text-muted-foreground">{t.notFound}</p>
+      </div>
+    )
   }
 
   async function handleJoin() {
@@ -135,10 +144,12 @@ export function GroupDetailPage() {
     setTimeout(() => setCopied(false), 2000)
   }
 
+  const recurringIds = new Set(schedules.filter((s) => s.recurrence_rule).map((s) => s.id))
   const isLeader = role === 'leader' || role === 'admin'
 
   return (
     <div className="px-4 py-6">
+      <BackLink to="/groups" />
       <div className="mb-6">
         <div className="mb-2 flex flex-wrap gap-2">
           <Badge variant={group.type === 'rosary' ? 'accent' : 'secondary'}>
@@ -206,20 +217,32 @@ export function GroupDetailPage() {
         <>
           <section className="mb-8">
             <h2 className="mb-3 font-medium">{t.upcoming}</h2>
-            {schedules.length === 0 ? (
+            {sessions.length === 0 ? (
               <p className="text-sm text-muted-foreground">{t.noSessions}</p>
             ) : (
               <div className="space-y-2">
-                {schedules.slice(0, 5).map((schedule) => (
-                  <Card key={schedule.id}>
-                    <CardContent className="p-4">
-                      <p className="font-medium">{schedule.title}</p>
-                      <p className="text-sm text-muted-foreground">
-                        {formatSessionTime(schedule.start_at, schedule.timezone)}
-                        {schedule.recurrence_rule ? ` · ${t.recurring}` : ''}
-                      </p>
-                    </CardContent>
-                  </Card>
+                {sessions.map((session) => (
+                  <Link key={session.id} to={`/sessions/${session.id}`} className="block">
+                    <Card className="transition-colors hover:bg-muted/50">
+                      <CardContent className="flex items-center justify-between gap-3 p-4">
+                        <div>
+                          <p className="font-medium">{session.title}</p>
+                          <p className="text-sm text-muted-foreground">
+                            {formatSessionTime(session.starts_at, profile?.timezone)}
+                            {session.schedule_id && recurringIds.has(session.schedule_id)
+                              ? ` · ${t.recurring}`
+                              : ''}
+                          </p>
+                          {session.status === 'live' && (
+                            <Badge variant="accent" className="mt-1">
+                              {t.live}
+                            </Badge>
+                          )}
+                        </div>
+                        <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" />
+                      </CardContent>
+                    </Card>
+                  </Link>
                 ))}
               </div>
             )}
@@ -228,7 +251,7 @@ export function GroupDetailPage() {
           <section>
             <div className="mb-3 flex items-center justify-between">
               <h2 className="flex items-center gap-2 font-medium">
-                <Heart className="h-4 w-4" />
+                <Heart className="h-4 w-4 shrink-0" />
                 {t.intentions}
               </h2>
               <Button asChild size="sm" variant="outline">

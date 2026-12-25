@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { BackLink } from '@/components/BackLink'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -96,6 +97,7 @@ export function CreateGroupPage() {
 
   return (
     <div className="px-4 py-6">
+      <BackLink to="/groups" />
       <h1 className="mb-6 text-2xl font-semibold text-primary">{t.title}</h1>
       <form onSubmit={handleSubmit} className="space-y-5">
         <div className="space-y-2">

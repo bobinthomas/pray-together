@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { Flag, Heart, ShieldOff } from 'lucide-react'
+import { BackLink } from '@/components/BackLink'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { Label } from '@/components/ui/label'
@@ -72,6 +73,7 @@ export function IntentionsPage() {
 
   return (
     <div className="px-4 py-6">
+      <BackLink to={`/groups/${groupId}`} />
       <h1 className="mb-6 text-2xl font-semibold text-primary">{t.title}</h1>
 
       <form onSubmit={handleSubmit} className="mb-8 space-y-4">

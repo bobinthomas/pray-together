@@ -1,9 +1,12 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { Pause, Play } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
+import { ConfirmDialog } from '@/components/ui/dialog'
 import { Card, CardContent } from '@/components/ui/card'
 import { GUIDED_AUDIO_OPTIONS, ROSARY_MYSTERIES, type MysterySet } from '@/lib/constants'
 import { useLang } from '@/lib/language'
+import { getTodayMysterySet } from '@/features/rosary/rosary'
 
 const UI = {
   en: {
@@ -12,6 +15,10 @@ const UI = {
     mysteryCount: (n: number, total: number) => `Mystery ${n} of ${total}`,
     guidedAudio: 'Guided Rosary audio',
     endSession: 'End session',
+    endTitle: 'End this session?',
+    endDesc: 'It will be marked as completed for the whole group.',
+    keep: 'Keep it open',
+    prayRosary: 'Pray the Rosary',
     play: 'Play',
     pause: 'Pause',
   },
@@ -21,6 +28,10 @@ const UI = {
     mysteryCount: (n: number, total: number) => `രഹസ്യം ${n} / ${total}`,
     guidedAudio: 'ജപമാല ഓഡിയോ',
     endSession: 'സെഷൻ അവസാനിപ്പിക്കുക',
+    endTitle: 'ഈ സെഷൻ അവസാനിപ്പിക്കണോ?',
+    endDesc: 'മുഴുവൻ ഗ്രൂപ്പിനും ഇത് പൂർത്തിയായതായി കാണിക്കും.',
+    keep: 'തുടരട്ടെ',
+    prayRosary: 'ജപമാല ചൊല്ലുക',
     play: 'പ്ലേ ചെയ്യുക',
     pause: 'നിർത്തുക',
   },
@@ -37,31 +48,26 @@ export function AsyncPrayerPlayer({
   const t = UI[lang]
   const audioRef = useRef<HTMLAudioElement>(null)
   const [playing, setPlaying] = useState(false)
-  const [selected, setSelected] = useState<(typeof GUIDED_AUDIO_OPTIONS)[number]>(GUIDED_AUDIO_OPTIONS[0])
+  const [selected, setSelected] = useState<(typeof GUIDED_AUDIO_OPTIONS)[number]>(
+    () =>
+      GUIDED_AUDIO_OPTIONS.find((o) => o.mysterySet === getTodayMysterySet()) ??
+      GUIDED_AUDIO_OPTIONS[0],
+  )
   const [mysteryIndex, setMysteryIndex] = useState(0)
+  /** A source with no recording. The play button is hidden for it. */
+  const [failedSrc, setFailedSrc] = useState<string | null>(null)
+  const [confirmEnd, setConfirmEnd] = useState(false)
 
   const mysteries = ROSARY_MYSTERIES[selected.mysterySet as MysterySet]
   const title = lang === 'ml' ? mysteries.titleMl : mysteries.title
   const names = lang === 'ml' ? mysteries.mysteriesMl : mysteries.mysteries
   const src = audioUrl ?? selected.url
 
-  useEffect(() => {
-    const audio = audioRef.current
-    if (!audio) return
-    const onEnded = () => setPlaying(false)
-    audio.addEventListener('ended', onEnded)
-    return () => audio.removeEventListener('ended', onEnded)
-  }, [])
-
   function togglePlay() {
     const audio = audioRef.current
     if (!audio) return
-    if (playing) {
-      audio.pause()
-    } else {
-      audio.play()
-    }
-    setPlaying(!playing)
+    if (playing) audio.pause()
+    else audio.play().catch(() => setPlaying(false))
   }
 
   return (
@@ -106,11 +112,7 @@ export function AsyncPrayerPlayer({
                 onClick={() => {
                   setSelected(option)
                   setMysteryIndex(0)
-                  setPlaying(false)
-                  if (audioRef.current) {
-                    audioRef.current.pause()
-                    audioRef.current.load()
-                  }
+                  audioRef.current?.pause()
                 }}
               >
                 {lang === 'ml' ? set.titleMl : set.title}
@@ -120,23 +122,48 @@ export function AsyncPrayerPlayer({
         </div>
       )}
 
-      <div className="flex flex-col items-center gap-4">
-        <audio ref={audioRef} src={src} preload="metadata" />
-        <Button
-          size="lg"
-          className="h-16 w-16 rounded-full"
-          onClick={togglePlay}
-          aria-label={playing ? t.pause : t.play}
-        >
-          {playing ? <Pause className="h-6 w-6" /> : <Play className="h-6 w-6" />}
-        </Button>
-        <p className="text-sm text-muted-foreground">{t.guidedAudio}</p>
-      </div>
+      <audio
+        ref={audioRef}
+        src={src}
+        preload="metadata"
+        onError={() => setFailedSrc(src)}
+        onPlay={() => setPlaying(true)}
+        onPause={() => setPlaying(false)}
+        onEnded={() => setPlaying(false)}
+      />
+      {failedSrc !== src && (
+        <div className="flex flex-col items-center gap-4">
+          <Button
+            size="lg"
+            className="h-16 w-16 rounded-full"
+            onClick={togglePlay}
+            aria-label={playing ? t.pause : t.play}
+          >
+            {playing ? <Pause className="h-6 w-6" /> : <Play className="h-6 w-6" />}
+          </Button>
+          <p className="text-sm text-muted-foreground">{t.guidedAudio}</p>
+        </div>
+      )}
+
+      <Button asChild size="lg" className="w-full">
+        <Link to="/pray">{t.prayRosary}</Link>
+      </Button>
 
       {onComplete && (
-        <Button variant="secondary" className="w-full" onClick={onComplete}>
-          {t.endSession}
-        </Button>
+        <>
+          <Button variant="outline" className="w-full" onClick={() => setConfirmEnd(true)}>
+            {t.endSession}
+          </Button>
+          <ConfirmDialog
+            open={confirmEnd}
+            onOpenChange={setConfirmEnd}
+            title={t.endTitle}
+            description={t.endDesc}
+            confirmLabel={t.endSession}
+            cancelLabel={t.keep}
+            onConfirm={onComplete}
+          />
+        </>
       )}
     </div>
   )

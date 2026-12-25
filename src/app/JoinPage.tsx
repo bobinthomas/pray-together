@@ -1,36 +1,61 @@
 import { useEffect, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Button } from '@/components/ui/button'
 import { LoadingSpinner } from '@/components/ui/loading'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { redeemInvite } from '@/features/groups/useGroups'
+import { useLang } from '@/lib/language'
+import { clearReturnTo, saveReturnTo } from '@/lib/returnTo'
+
+const UI = {
+  en: {
+    failed: 'We could not add you to the group',
+    failedDesc: 'The invite link may be wrong or out of date. Ask the group leader for a new one.',
+    home: 'Go to home',
+  },
+  ml: {
+    failed: 'നിങ്ങളെ ഗ്രൂപ്പിൽ ചേർക്കാൻ കഴിഞ്ഞില്ല',
+    failedDesc:
+      'ക്ഷണ ലിങ്ക് തെറ്റായിരിക്കാം, അല്ലെങ്കിൽ കാലാവധി കഴിഞ്ഞിരിക്കാം. ഗ്രൂപ്പ് നേതാവിനോട് പുതിയത് ചോദിക്കുക.',
+    home: 'ഹോമിലേക്ക് പോകുക',
+  },
+} as const
 
 export function JoinPage() {
   const { token } = useParams<{ token: string }>()
   const { user, loading: authLoading } = useAuth()
   const navigate = useNavigate()
-  const [error, setError] = useState<string | null>(null)
+  const [lang] = useLang()
+  const t = UI[lang]
+  const [failed, setFailed] = useState(false)
 
   useEffect(() => {
     async function join() {
       if (!token || authLoading) return
       if (!user) {
-        navigate('/login', { state: { from: `/join/${token}` } })
+        saveReturnTo(`/join/${token}`)
+        navigate('/login', { replace: true })
         return
       }
+      clearReturnTo()
       try {
         const groupId = await redeemInvite(token, user.id)
         navigate(`/groups/${groupId}`, { replace: true })
-      } catch (err) {
-        setError(err instanceof Error ? err.message : 'Could not join group')
+      } catch {
+        setFailed(true)
       }
     }
     join()
   }, [token, user, authLoading, navigate])
 
-  if (error) {
+  if (failed) {
     return (
-      <div className="flex min-h-dvh flex-col items-center justify-center px-4 text-center">
-        <p className="text-destructive">{error}</p>
+      <div className="flex min-h-dvh flex-col items-center justify-center gap-3 px-6 text-center">
+        <h1 className="text-xl font-semibold text-primary">{t.failed}</h1>
+        <p className="text-muted-foreground">{t.failedDesc}</p>
+        <Button asChild className="mt-2">
+          <Link to="/">{t.home}</Link>
+        </Button>
       </div>
     )
   }

@@ -32,8 +32,6 @@ export interface Database {
           avatar_url: string | null
           phone: string | null
           onboarding_complete: boolean
-          languages: string[]
-          prayers: string[]
           created_at: string
           updated_at: string
         },
@@ -45,8 +43,6 @@ export interface Database {
           avatar_url?: string | null
           phone?: string | null
           onboarding_complete?: boolean
-          languages?: string[]
-          prayers?: string[]
           created_at?: string
           updated_at?: string
         }

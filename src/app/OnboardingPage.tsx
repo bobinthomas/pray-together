@@ -8,9 +8,13 @@ import { LanguageSwitch } from '@/components/LanguageSwitch'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { isSupabaseConfigured, requireSupabase } from '@/lib/supabase'
 import { getUserTimezone } from '@/lib/utils'
-import { LANGUAGES } from '@/lib/constants'
 import { useLang } from '@/lib/language'
-import { PRAYER_OPTIONS, savePrayerChoices, type PrayerId } from '@/features/prayers/catalog'
+import {
+  PRAYER_OPTIONS,
+  loadPrayerChoices,
+  savePrayerChoices,
+  type PrayerId,
+} from '@/features/prayers/catalog'
 
 const UI = {
   en: {
@@ -20,9 +24,9 @@ const UI = {
     parish: 'Parish (optional)',
     parishPlaceholder: "St. Mary's, Bengaluru",
     timezone: 'Timezone',
-    languages: 'Languages you pray in',
+    language: 'Language',
     prayers: 'Prayers you want to pray',
-    pickOne: 'Pick at least one.',
+    pickOne: 'Pick at least one prayer.',
     saving: 'Saving...',
     continue: 'Continue',
     failed: 'Something went wrong',
@@ -34,9 +38,9 @@ const UI = {
     parish: 'പള്ളി (നിർബന്ധമില്ല)',
     parishPlaceholder: "സെന്റ് മേരീസ്, ബെംഗളൂരു",
     timezone: 'സമയമേഖല',
-    languages: 'നിങ്ങൾ പ്രാർത്ഥിക്കുന്ന ഭാഷകൾ',
+    language: 'ഭാഷ',
     prayers: 'നിങ്ങൾ ചൊല്ലാൻ ആഗ്രഹിക്കുന്ന പ്രാർത്ഥനകൾ',
-    pickOne: 'കുറഞ്ഞത് ഒന്നെങ്കിലും തിരഞ്ഞെടുക്കുക.',
+    pickOne: 'കുറഞ്ഞത് ഒരു പ്രാർത്ഥനയെങ്കിലും തിരഞ്ഞെടുക്കുക.',
     saving: 'സേവ് ചെയ്യുന്നു...',
     continue: 'തുടരുക',
     failed: 'എന്തോ കുഴപ്പം സംഭവിച്ചു',
@@ -50,26 +54,9 @@ export function OnboardingPage() {
   const t = UI[lang]
   const [displayName, setDisplayName] = useState(profile?.display_name ?? '')
   const [parish, setParish] = useState(profile?.parish ?? '')
-  const [languages, setLanguages] = useState<string[]>(() =>
-    profile?.languages?.length ? profile.languages : [lang],
-  )
-  const [prayers, setPrayers] = useState<PrayerId[]>(() =>
-    profile?.prayers?.length
-      ? profile.prayers.filter((p): p is PrayerId => PRAYER_OPTIONS.some((o) => o.id === p))
-      : ['rosary'],
-  )
+  const [prayers, setPrayers] = useState<PrayerId[]>(loadPrayerChoices)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
-
-  function toggleLanguage(code: string) {
-    if (languages.includes(code) && languages.length === 1) return
-    const next = languages.includes(code)
-      ? languages.filter((l) => l !== code)
-      : [...languages, code]
-    setLanguages(next)
-    if (next.includes('ml') && !next.includes('en')) setLang('ml')
-    else if (next.includes('en') && !next.includes('ml')) setLang('en')
-  }
 
   function togglePrayer(id: PrayerId) {
     setPrayers((prev) => (prev.includes(id) ? prev.filter((p) => p !== id) : [...prev, id]))
@@ -77,7 +64,7 @@ export function OnboardingPage() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
-    if (!displayName.trim() || prayers.length === 0 || languages.length === 0) return
+    if (!displayName.trim() || prayers.length === 0) return
     setLoading(true)
     setError(null)
     savePrayerChoices(prayers)
@@ -90,8 +77,6 @@ export function OnboardingPage() {
           display_name: displayName.trim(),
           parish: parish.trim() || null,
           timezone: getUserTimezone(),
-          languages,
-          prayers,
           onboarding_complete: true,
           updated_at: new Date().toISOString(),
         })
@@ -122,9 +107,6 @@ export function OnboardingPage() {
     <div className="flex min-h-dvh flex-col justify-center px-4 py-8">
       <Card>
         <CardHeader>
-          <div className="mb-2 flex justify-end">
-            <LanguageSwitch lang={lang} onChange={setLang} />
-          </div>
           <CardTitle className="text-2xl text-primary">{t.welcome}</CardTitle>
           <CardDescription>{t.desc}</CardDescription>
         </CardHeader>
@@ -151,20 +133,9 @@ export function OnboardingPage() {
             </div>
 
             <div className="space-y-2">
-              <Label>{t.languages}</Label>
-              <div className="flex flex-wrap gap-2">
-                {LANGUAGES.map(({ value, label }) => (
-                  <Button
-                    key={value}
-                    type="button"
-                    size="sm"
-                    variant={languages.includes(value) ? 'default' : 'outline'}
-                    aria-pressed={languages.includes(value)}
-                    onClick={() => toggleLanguage(value)}
-                  >
-                    {label}
-                  </Button>
-                ))}
+              <Label>{t.language}</Label>
+              <div>
+                <LanguageSwitch lang={lang} onChange={setLang} />
               </div>
             </div>
 
@@ -184,9 +155,7 @@ export function OnboardingPage() {
                   </Button>
                 ))}
               </div>
-              {(languages.length === 0 || prayers.length === 0) && (
-                <p className="text-xs text-destructive">{t.pickOne}</p>
-              )}
+              {prayers.length === 0 && <p className="text-xs text-destructive">{t.pickOne}</p>}
             </div>
 
             <p className="text-xs text-muted-foreground">
@@ -196,7 +165,7 @@ export function OnboardingPage() {
             <Button
               type="submit"
               className="w-full"
-              disabled={loading || !displayName.trim() || prayers.length === 0 || languages.length === 0}
+              disabled={loading || !displayName.trim() || prayers.length === 0}
             >
               {loading ? t.saving : t.continue}
             </Button>

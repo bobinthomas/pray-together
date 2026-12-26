@@ -59,6 +59,16 @@ export function prayedLongEnough(startedAt: number | null, now = Date.now()): bo
   return startedAt === null || now - startedAt >= MIN_ROSARY_MS
 }
 
+/** In a live room everyone who followed for long enough shares the finished Rosary. */
+export function liveRosaryDone(
+  index: number,
+  lastIndex: number,
+  since: number | null,
+  now = Date.now(),
+): boolean {
+  return index >= lastIndex && since !== null && prayedLongEnough(since, now)
+}
+
 function dateKey(date: Date): string {
   const month = String(date.getMonth() + 1).padStart(2, '0')
   const day = String(date.getDate()).padStart(2, '0')

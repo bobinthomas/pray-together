@@ -14,7 +14,11 @@ import { LoadingSpinner } from '@/components/ui/loading'
 import { LIVEKIT_URL, fetchLiveKitToken } from '@/lib/livekit'
 import { MYSTERY_ORDER, ROSARY_MYSTERIES, type MysterySet } from '@/lib/constants'
 import { useLang, type RosaryLang } from '@/lib/language'
-import { getTodayMysterySet } from '@/features/rosary/rosary'
+import { localDate } from '@/features/novena/progress'
+import { liveRosaryDone, rosaryEntry } from '@/features/rewards/log'
+import { RewardLine } from '@/features/rewards/RewardLine'
+import { useRewards, type Recorded } from '@/features/rewards/RewardsProvider'
+import { buildRosarySteps, getTodayMysterySet } from '@/features/rosary/rosary'
 import { RosaryPlayer } from '@/features/rosary/RosaryPlayer'
 
 const ROSARY_TOPIC = 'rosary'
@@ -145,6 +149,39 @@ function saveLeaderPlace(roomName: string, place: LeaderPlace) {
   }
 }
 
+/** When this person first followed these mysteries, kept for this tab across reconnects. */
+function followingSince(roomName: string, mysterySet: MysterySet): number {
+  const key = `live-since-${roomName}-${mysterySet}`
+  const now = Date.now()
+  try {
+    const saved = Number(sessionStorage.getItem(key))
+    if (saved > 0) return saved
+    sessionStorage.setItem(key, String(now))
+  } catch {
+    // Storage is not available.
+  }
+  return now
+}
+
+/** Counts the shared Rosary for this person when it reaches the last prayer. */
+function useLiveReward(roomName: string, place: LeaderPlace | null): Recorded | null {
+  const { record } = useRewards()
+  const [reward, setReward] = useState<Recorded | null>(null)
+  const mysterySet = place?.mysterySet
+  const index = place?.index ?? 0
+  const lastIndex = mysterySet ? buildRosarySteps(mysterySet).length - 1 : 0
+
+  useEffect(() => {
+    if (!mysterySet) return
+    const since = followingSince(roomName, mysterySet)
+    if (!liveRosaryDone(index, lastIndex, since)) return
+    const result = record(rosaryEntry({ room: roomName }, mysterySet, localDate()))
+    if (result?.isNew) setReward(result)
+  }, [roomName, mysterySet, index, lastIndex, record])
+
+  return mysterySet && index >= lastIndex ? reward : null
+}
+
 /**
  * The leader picks the mysteries and moves the beads. Each move is sent to the
  * room as a data message, and everyone else follows the same step.
@@ -165,6 +202,7 @@ function SharedRosaryStudio({
   const t = UI[lang]
   const [shared, setShared] = useState<SharedRosary | null>(null)
   const [place, setPlace] = useState(() => (isLeader ? readLeaderPlace(roomName) : null))
+  const reward = useLiveReward(roomName, isLeader ? place : shared)
 
   useEffect(() => {
     const onData = (payload: Uint8Array, _participant?: unknown, _kind?: unknown, topic?: string) => {
@@ -232,7 +270,12 @@ function SharedRosaryStudio({
     }
   }, [room, isLeader])
 
-  const controls = <LiveControls isLeader={isLeader} onLeave={onLeave} error={error} />
+  const controls = (
+    <div className="space-y-3">
+      <RewardLine kind="rosary" result={reward} link={false} />
+      <LiveControls isLeader={isLeader} onLeave={onLeave} error={error} />
+    </div>
+  )
 
   if (isLeader) {
     return (

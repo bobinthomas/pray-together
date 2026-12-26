@@ -16,6 +16,7 @@ const {
   byMonth,
   clearWaiting,
   flushWaiting,
+  liveRosaryDone,
   mergeEntries,
   milestones,
   newMilestone,
@@ -147,4 +148,11 @@ test('a place in an unknown mystery set is ignored', () => {
 
 test('each new Rosary has its own run', () => {
   assert.notEqual(newRun().runId, newRun().runId)
+})
+
+test('live Rosary needs the last prayer and five minutes', () => {
+  assert.equal(liveRosaryDone(77, 78, 0, 600_000), false)
+  assert.equal(liveRosaryDone(78, 78, 0, 299_999), false)
+  assert.equal(liveRosaryDone(78, 78, 0, 300_000), true)
+  assert.equal(liveRosaryDone(78, 78, null, 600_000), false)
 })

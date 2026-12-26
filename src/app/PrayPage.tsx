@@ -8,6 +8,7 @@ import { LanguageSwitch } from '@/components/LanguageSwitch'
 import { MYSTERY_ORDER, ROSARY_MYSTERIES, type MysterySet } from '@/lib/constants'
 import { useLang } from '@/lib/language'
 import { unlockAudio } from '@/lib/audio'
+import { unlockSpeech } from '@/lib/readAloud'
 import { ModePicker } from '@/features/rosary/ModePicker'
 import {
   MODE_LABELS,
@@ -132,8 +133,9 @@ export function PrayPage() {
       setModeSheetOpen(true)
       return
     }
-    // The chime can only be unlocked during a tap.
+    // Sound can only be unlocked during a tap.
     if (mode === 'timed') unlockAudio()
+    if (mode === 'read') unlockSpeech()
     setSelected(next)
   }
 
@@ -143,6 +145,7 @@ export function PrayPage() {
     setModeSheetOpen(false)
     if (pendingStart) {
       if (next === 'timed') unlockAudio()
+      if (next === 'read') unlockSpeech()
       setSelected(pendingStart)
       setPendingStart(null)
     }
@@ -287,7 +290,7 @@ export function PrayPage() {
         title={t.howToMove}
         description={t.howToMoveDesc}
       >
-        <ModePicker value={mode} options={['voice', 'tap', 'timed']} onChange={chooseMode} />
+        <ModePicker value={mode} options={['voice', 'tap', 'read', 'timed']} onChange={chooseMode} />
       </Sheet>
     </div>
   )

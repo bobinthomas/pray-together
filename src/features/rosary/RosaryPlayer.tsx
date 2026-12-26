@@ -11,7 +11,7 @@ import { LanguageSwitch } from '@/components/LanguageSwitch'
 import { ROSARY_MYSTERIES, type MysterySet } from '@/lib/constants'
 import { cn } from '@/lib/utils'
 import { playChime, unlockAudio, vibrate } from '@/lib/audio'
-import { useReadAloud } from '@/lib/readAloud'
+import { unlockSpeech, useReadAloud } from '@/lib/readAloud'
 import {
   CHILD_NOTES,
   buildRosarySteps,
@@ -23,7 +23,7 @@ import { VoiceStatus } from '@/features/rosary/VoiceStatus'
 import { ModePicker } from '@/features/rosary/ModePicker'
 import { readPrayerMode, savePrayerMode, type PrayerMode } from '@/features/rosary/mode'
 import { readLargeText, saveLargeText } from '@/features/prayers/largeText'
-import { ListenButton } from '@/features/prayers/ListenButton'
+import { ListenButton, NoVoiceNote } from '@/features/prayers/ListenButton'
 import { PlayerShell } from '@/features/prayers/PlayerShell'
 import { PrayerText } from '@/features/prayers/PrayerText'
 import { localDate } from '@/features/novena/progress'
@@ -224,6 +224,7 @@ export function RosaryPlayer({
     kidsMode && step.mysteryIndex !== null ? CHILD_NOTES[lang][mysterySet][step.mysteryIndex] : null
 
   const voiceMode = mode === 'voice' && allowVoice && !readOnly
+  const readMode = mode === 'read' && !readOnly && reader.supported
   const timedMode = mode === 'timed' && !readOnly
   // Reading aloud pauses both modes, so the app does not hear itself.
   const running = !paused && !speaking && !completed
@@ -259,6 +260,29 @@ export function RosaryPlayer({
     return () => window.clearTimeout(timer)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [timedMode, running, settingsOpen, confirmRestart, step])
+
+  // Read to me: read this prayer, wait a little, and move on.
+  useEffect(() => {
+    if (!readMode || paused || completed || settingsOpen || confirmRestart) return
+    const text = step.prayer ? step.prayer.text : `${step.title}. ${childNote ?? t.mysteryBody}`
+    // Longer after a mystery, which asks for a moment of rest.
+    const rest = step.prayer ? 800 : 4000
+    // The short wait before reading keeps quick taps on Next silent.
+    let timer = window.setTimeout(() => {
+      reader.start(
+        text,
+        () => {
+          timer = window.setTimeout(advance, rest)
+        },
+        () => setPaused(true),
+      )
+    }, 200)
+    return () => {
+      window.clearTimeout(timer)
+      stopSpeaking()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [readMode, paused, completed, settingsOpen, confirmRestart, step])
 
   function goToStep(next: number) {
     if (stepIndex === undefined || stepIndex === null) setLocalIndex(next)
@@ -307,6 +331,7 @@ export function RosaryPlayer({
     stopSpeaking()
     if (persist) savePrayerMode(next)
     if (next === 'timed') unlockAudio()
+    if (next === 'read') unlockSpeech()
   }
 
   function toggleLargeText() {
@@ -381,6 +406,12 @@ export function RosaryPlayer({
           matchMode={step.matchMode}
           onRetry={() => setAttempt((n) => n + 1)}
         />
+      ) : readMode ? (
+        reader.noVoice ? (
+          <NoVoiceNote lang={lang} />
+        ) : (
+          <p className="text-sm text-muted-foreground">{paused ? t.paused : t.reading}</p>
+        )
       ) : timedMode ? (
         <p className="text-sm text-muted-foreground">{speaking ? t.reading : paused ? t.paused : t.timed}</p>
       ) : null}
@@ -393,9 +424,9 @@ export function RosaryPlayer({
             onClick={goBack}
             disabled={index === 0}
           >
-            {!voiceMode && !timedMode && <ChevronLeft className="h-5 w-5" />} {t.back}
+            {!voiceMode && !timedMode && !readMode && <ChevronLeft className="h-5 w-5" />} {t.back}
           </Button>
-          {((voiceMode && supported) || timedMode) && (
+          {((voiceMode && supported) || timedMode || readMode) && (
             <Button
               variant="outline"
               size="lg"
@@ -507,7 +538,7 @@ export function RosaryPlayer({
                 reading={speaking}
                 charIndex={reader.charIndex}
               />
-              {!readOnly && reader.supported && (
+              {!readOnly && !readMode && reader.supported && (
                 <ListenButton
                   lang={lang}
                   speaking={speaking}
@@ -559,7 +590,7 @@ export function RosaryPlayer({
               <h3 className="mb-3 font-medium">{t.howToMove}</h3>
               <ModePicker
                 value={mode}
-                options={allowVoice ? ['voice', 'tap', 'timed'] : ['tap', 'timed']}
+                options={allowVoice ? ['voice', 'tap', 'read', 'timed'] : ['tap', 'timed']}
                 onChange={changeMode}
               />
               {allowVoice && (

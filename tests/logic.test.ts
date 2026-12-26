@@ -19,7 +19,7 @@ const { readPrayerMode, savePrayerMode } = await import('../src/features/rosary/
 
 beforeEach(() => store.clear())
 
-const { hasVoice, wordAt } = await import('../src/lib/readAloud.ts')
+const { hasVoice, pickVoice, wordAt } = await import('../src/lib/readAloud.ts')
 
 test('return path survives until cleared', () => {
   saveReturnTo('/join/abc')
@@ -108,4 +108,19 @@ test('the word being read is found by its place in the text', () => {
   assert.equal(wordAt(tokens, 13), 2)
   assert.equal(wordAt(tokens, 19), 3)
   assert.equal(wordAt(tokens, 22), 4)
+})
+
+test('read to me is remembered', () => {
+  savePrayerMode('read')
+  assert.equal(readPrayerMode(), 'read')
+})
+
+test('a voice on the device is picked only when none matches exactly', () => {
+  const online = { lang: 'en-US', localService: false }
+  const local = { lang: 'en-GB', localService: true }
+  const exact = { lang: 'en-IN', localService: false }
+  assert.equal(pickVoice([online, local], 'en-IN'), local)
+  assert.equal(pickVoice([online, local, exact], 'en-IN'), null) // The browser finds it itself.
+  assert.equal(pickVoice([online], 'en-IN'), null)
+  assert.equal(pickVoice([local], 'ml-IN'), null)
 })

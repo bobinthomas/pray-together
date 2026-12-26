@@ -16,6 +16,14 @@ const UI = {
   },
 } as const
 
+export function NoVoiceNote({ lang }: { lang: RosaryLang }) {
+  return (
+    <p role="alert" className="mt-1 text-sm text-muted-foreground">
+      {UI[lang].noVoice}
+    </p>
+  )
+}
+
 export function ListenButton({
   lang,
   speaking,
@@ -34,11 +42,7 @@ export function ListenButton({
         {speaking ? <Square className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
         {speaking ? t.stop : t.listen}
       </Button>
-      {noVoice && (
-        <p role="alert" className="mt-1 text-sm text-muted-foreground">
-          {t.noVoice}
-        </p>
-      )}
+      {noVoice && <NoVoiceNote lang={lang} />}
     </div>
   )
 }

@@ -1,21 +1,24 @@
-import { Hand, Mic, Timer } from 'lucide-react'
+import { Hand, Mic, Timer, Volume2 } from 'lucide-react'
 import { isSpeechSupported } from '@/features/rosary/useSpeechAdvance'
 import { MODE_LABELS, type PrayerMode } from '@/features/rosary/mode'
 import { useLang } from '@/lib/language'
+import { canReadAloud } from '@/lib/readAloud'
 import { cn } from '@/lib/utils'
 
-const ICONS = { voice: Mic, tap: Hand, timed: Timer }
+const ICONS = { voice: Mic, tap: Hand, read: Volume2, timed: Timer }
 
 const UI = {
   en: {
     voice: 'The screen moves on as you pray aloud.',
     tap: 'Tap Next after each prayer.',
+    read: 'Prayers are read aloud, and the screen moves on by itself.',
     timed: 'Moves on after a set time, with a soft chime.',
     unsupported: 'Not available in this browser.',
   },
   ml: {
     voice: 'നിങ്ങൾ ഉറക്കെ ചൊല്ലുമ്പോൾ സ്ക്രീൻ മുന്നോട്ട് നീങ്ങും.',
     tap: 'ഓരോ പ്രാർത്ഥനയ്ക്കും ശേഷം അടുത്തത് അമർത്തുക.',
+    read: 'പ്രാർത്ഥനകൾ ഉറക്കെ വായിക്കും, സ്ക്രീൻ തനിയെ മുന്നോട്ട് നീങ്ങും.',
     timed: 'സമയം കഴിയുമ്പോൾ മൃദുവായ ശബ്ദത്തോടെ മുന്നോട്ട് നീങ്ങും.',
     unsupported: 'ഈ ബ്രൗസറിൽ ലഭ്യമല്ല.',
   },
@@ -38,7 +41,8 @@ export function ModePicker({
         const Icon = ICONS[mode]
         const label = MODE_LABELS[lang][mode]
         const hint = t[mode]
-        const disabled = mode === 'voice' && !isSpeechSupported()
+        const disabled =
+          (mode === 'voice' && !isSpeechSupported()) || (mode === 'read' && !canReadAloud())
         return (
           <button
             key={mode}

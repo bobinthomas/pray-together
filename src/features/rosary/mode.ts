@@ -1,5 +1,7 @@
-/** How the prayer moves on: by voice, by tapping Next, or after a set time. */
-export type PrayerMode = 'voice' | 'tap' | 'timed'
+/** How the prayer moves on: by voice, by tapping Next, when it was read aloud, or after a set time. */
+export type PrayerMode = 'voice' | 'tap' | 'read' | 'timed'
+
+const MODES: readonly unknown[] = ['voice', 'tap', 'read', 'timed'] satisfies PrayerMode[]
 
 const KEY = 'prayer-mode'
 
@@ -7,7 +9,7 @@ const KEY = 'prayer-mode'
 export function readPrayerMode(): PrayerMode | null {
   try {
     const value = localStorage.getItem(KEY)
-    return value === 'voice' || value === 'tap' || value === 'timed' ? value : null
+    return MODES.includes(value) ? (value as PrayerMode) : null
   } catch {
     return null
   }
@@ -22,6 +24,6 @@ export function savePrayerMode(mode: PrayerMode) {
 }
 
 export const MODE_LABELS: Record<'en' | 'ml', Record<PrayerMode, string>> = {
-  en: { voice: 'Follow my voice', tap: 'I will tap', timed: 'Timed' },
-  ml: { voice: 'എന്റെ ശബ്ദം പിന്തുടരുക', tap: 'ഞാൻ അമർത്താം', timed: 'സമയം അനുസരിച്ച്' },
+  en: { voice: 'Follow my voice', tap: 'I will tap', read: 'Read to me', timed: 'Timed' },
+  ml: { voice: 'എന്റെ ശബ്ദം പിന്തുടരുക', tap: 'ഞാൻ അമർത്താം', read: 'എനിക്കായി വായിക്കുക', timed: 'സമയം അനുസരിച്ച്' },
 }

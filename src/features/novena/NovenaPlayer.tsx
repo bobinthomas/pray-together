@@ -11,6 +11,9 @@ import { cn } from '@/lib/utils'
 import { useLang } from '@/lib/language'
 import { vibrate } from '@/lib/audio'
 import { NOVENA_DAYS, type NovenaContent } from '@/features/prayers/catalog'
+import { novenaEntry } from '@/features/rewards/log'
+import { RewardLine } from '@/features/rewards/RewardLine'
+import { useRewards, type Recorded } from '@/features/rewards/RewardsProvider'
 import { alignSpokenWords, tokenizePrayerText } from '@/features/rosary/rosary'
 import { useSpeechAdvance } from '@/features/rosary/useSpeechAdvance'
 import { VoiceStatus } from '@/features/rosary/VoiceStatus'
@@ -22,6 +25,7 @@ import {
   clearNovena,
   finishDay,
   isRestingToday,
+  localDate,
   readNovena,
   saveNovena,
 } from '@/features/novena/progress'
@@ -82,6 +86,8 @@ export function NovenaPlayer({ novena, onExit }: { novena: NovenaContent; onExit
   const [progress, setProgress] = useState(() => readNovena(novena.id, NOVENA_DAYS))
   const [resting, setResting] = useState(() => isRestingToday(progress))
   const [completed, setCompleted] = useState(false)
+  const { record } = useRewards()
+  const [reward, setReward] = useState<Recorded | null>(null)
   const [mode, setMode] = useState<PrayerMode>(() => (readPrayerMode() === 'voice' ? 'voice' : 'tap'))
   const [attempt, setAttempt] = useState(0)
   const [settingsOpen, setSettingsOpen] = useState(false)
@@ -125,6 +131,8 @@ export function NovenaPlayer({ novena, onExit }: { novena: NovenaContent; onExit
   function completeDay() {
     stopSpeaking()
     vibrate()
+    const result = record(novenaEntry(novena.id, progress.day, localDate()))
+    if (result?.isNew) setReward(result)
     const next = finishDay(progress, NOVENA_DAYS)
     if (!next) {
       clearNovena(novena.id)
@@ -140,6 +148,7 @@ export function NovenaPlayer({ novena, onExit }: { novena: NovenaContent; onExit
     const next = { day: previousDay, lastPrayed: null }
     saveNovena(novena.id, next)
     setProgress(next)
+    setReward(null)
     setResting(false)
     setCompleted(false)
   }
@@ -174,6 +183,7 @@ export function NovenaPlayer({ novena, onExit }: { novena: NovenaContent; onExit
             <Badge variant="accent">{t.complete}</Badge>
             <h1 className="text-2xl font-semibold text-primary">{novena.name[lang]}</h1>
             <p className="text-sm text-muted-foreground">{t.prayed(novena.name[lang])}</p>
+            <RewardLine kind="novena_day" result={reward} />
             <div className="flex flex-col gap-2 pt-2">
               <Button onClick={() => prayAgain(1)}>
                 <RotateCcw className="h-4 w-4" /> {t.prayAgain}
@@ -196,6 +206,7 @@ export function NovenaPlayer({ novena, onExit }: { novena: NovenaContent; onExit
             <Badge variant="accent">{t.rested(day - 1)}</Badge>
             <h1 className="text-2xl font-semibold text-primary">{novena.name[lang]}</h1>
             <p className="text-muted-foreground">{t.tomorrow(day)}</p>
+            <RewardLine kind="novena_day" result={reward} />
             <div className="flex flex-col gap-3 pt-2">
               <Button size="lg" className="px-3" onClick={onExit}>
                 {t.backToPrayers}
@@ -203,7 +214,10 @@ export function NovenaPlayer({ novena, onExit }: { novena: NovenaContent; onExit
               <Button
                 variant="outline"
                 className="h-auto min-h-11 whitespace-normal"
-                onClick={() => setResting(false)}
+                onClick={() => {
+                  setReward(null)
+                  setResting(false)
+                }}
               >
                 {t.catchUp(day)}
               </Button>

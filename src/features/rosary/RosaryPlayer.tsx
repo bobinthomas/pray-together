@@ -25,7 +25,11 @@ import { ModePicker } from '@/features/rosary/ModePicker'
 import { readPrayerMode, savePrayerMode, type PrayerMode } from '@/features/rosary/mode'
 import { readLargeText, saveLargeText } from '@/features/prayers/largeText'
 import { PlayerShell } from '@/features/prayers/PlayerShell'
-import { clearProgress, saveProgress } from '@/features/rosary/progress'
+import { localDate } from '@/features/novena/progress'
+import { prayedLongEnough, rosaryEntry } from '@/features/rewards/log'
+import { RewardLine } from '@/features/rewards/RewardLine'
+import { useRewards, type Recorded } from '@/features/rewards/RewardsProvider'
+import { clearProgress, newRun, saveProgress, type RosaryRun } from '@/features/rosary/progress'
 
 type BeadState = 'done' | 'current' | 'upcoming'
 
@@ -172,6 +176,7 @@ export function RosaryPlayer({
   allowVoice = true,
   kidsMode = false,
   persist = true,
+  run: savedRun,
   controls,
   onStepChange,
 }: {
@@ -187,6 +192,8 @@ export function RosaryPlayer({
   kidsMode?: boolean
   /** Save the bead position for "Continue" on the prayer page. */
   persist?: boolean
+  /** The Rosary being continued. Leave out to start a new one. */
+  run?: RosaryRun
   /** Extra controls pinned at the bottom, such as the live room buttons. */
   controls?: ReactNode
   onStepChange?: (index: number) => void
@@ -195,6 +202,9 @@ export function RosaryPlayer({
   const steps = useMemo(() => buildRosarySteps(mysterySet, lang), [mysterySet, lang])
   const [localIndex, setLocalIndex] = useState(initialIndex)
   const [completed, setCompleted] = useState(false)
+  const { record } = useRewards()
+  const [run, setRun] = useState(() => savedRun ?? newRun())
+  const [reward, setReward] = useState<Recorded | null>(null)
   const [mode, setMode] = useState<PrayerMode>(() => {
     if (readOnly || !persist) return 'tap'
     return readPrayerMode() ?? 'tap'
@@ -244,8 +254,8 @@ export function RosaryPlayer({
   useEffect(() => {
     if (readOnly || !persist) return
     if (completed || index === 0) clearProgress()
-    else saveProgress({ mysterySet, index })
-  }, [readOnly, persist, completed, index, mysterySet])
+    else saveProgress({ mysterySet, index, run })
+  }, [readOnly, persist, completed, index, mysterySet, run])
 
   // Stop reading aloud when the player closes.
   useEffect(() => {
@@ -275,6 +285,11 @@ export function RosaryPlayer({
       stopSpeaking()
       setCompleted(true)
       clearProgress()
+      // Live rooms do not keep a place here. They count the prayer themselves.
+      if (persist && prayedLongEnough(run.startedAt)) {
+        const result = record(rosaryEntry(run, mysterySet, localDate()))
+        if (result?.isNew) setReward(result)
+      }
       return
     }
     vibrate()
@@ -297,6 +312,8 @@ export function RosaryPlayer({
   function restart() {
     setLocalIndex(0)
     setCompleted(false)
+    setRun(newRun())
+    setReward(null)
     setPaused(false)
     stopSpeaking()
     setDecadeIntentions({})
@@ -344,6 +361,7 @@ export function RosaryPlayer({
             <Badge variant="accent">{t.complete}</Badge>
             <h1 className="text-2xl font-semibold text-primary">{t.peace}</h1>
             <p className="text-sm text-muted-foreground">{t.prayed(mysteryTitle)}</p>
+            <RewardLine kind="rosary" result={reward} />
             <div className="flex flex-col gap-2 pt-2">
               <Button onClick={restart}>
                 <RotateCcw className="h-4 w-4" /> {t.prayAgain}

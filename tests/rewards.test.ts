@@ -29,6 +29,8 @@ const {
   weekDays,
 } = await import('../src/features/rewards/log.ts')
 
+const { newRun, readProgress, saveProgress } = await import('../src/features/rosary/progress.ts')
+
 beforeEach(() => store.clear())
 
 const R = (n: number, set = 'joyful', day = '2026-12-20') => rosaryEntry({ runId: `r${n}` }, set, day)
@@ -122,4 +124,27 @@ test('a prayer finished during sending is kept', async () => {
     return 'sent'
   })
   assert.deepEqual(readWaiting('a').map((e) => e.dedupe_key), ['solo:r2'])
+})
+
+test('continuing a Rosary keeps its run', () => {
+  const run = { runId: 'r1', startedAt: 1000 }
+  saveProgress({ mysterySet: 'joyful', index: 5, run })
+  assert.deepEqual(readProgress()?.run, run)
+})
+
+test('a place saved before rewards still counts', () => {
+  store.set('rosary-progress', JSON.stringify({ mysterySet: 'joyful', index: 5 }))
+  const saved = readProgress()
+  assert.equal(saved?.index, 5)
+  assert.equal(saved?.run.startedAt, null)
+  assert.ok(saved?.run.runId)
+})
+
+test('a place in an unknown mystery set is ignored', () => {
+  store.set('rosary-progress', JSON.stringify({ mysterySet: 'toString', index: 5 }))
+  assert.equal(readProgress(), null)
+})
+
+test('each new Rosary has its own run', () => {
+  assert.notEqual(newRun().runId, newRun().runId)
 })

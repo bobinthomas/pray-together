@@ -16,7 +16,7 @@ import {
   type PrayerMode,
 } from '@/features/rosary/mode'
 import { buildRosarySteps, getTodayMysterySet } from '@/features/rosary/rosary'
-import { readProgress } from '@/features/rosary/progress'
+import { readProgress, type RosaryRun } from '@/features/rosary/progress'
 import { RosaryPlayer } from '@/features/rosary/RosaryPlayer'
 import { NOVENAS, loadPrayerChoices, type NovenaContent } from '@/features/prayers/catalog'
 import { NovenaPlayer } from '@/features/novena/NovenaPlayer'
@@ -81,6 +81,8 @@ const UI = {
 interface RosaryStart {
   set: MysterySet
   startIndex: number
+  /** Set when an unfinished Rosary is continued. */
+  run?: RosaryRun
 }
 
 export function PrayPage() {
@@ -166,6 +168,7 @@ export function PrayPage() {
         lang={lang}
         onLangChange={setLang}
         initialIndex={selected.startIndex}
+        run={selected.run}
         kidsMode={kidsMode}
         onExit={() => {
           setSelected(null)
@@ -205,7 +208,7 @@ export function PrayPage() {
             <Button
               size="lg"
               className="w-full"
-              onClick={() => start({ set: resume.mysterySet, startIndex: resume.index })}
+              onClick={() => start({ set: resume.mysterySet, startIndex: resume.index, run: resume.run })}
             >
               <Play className="h-4 w-4" /> {t.continueBtn}
             </Button>

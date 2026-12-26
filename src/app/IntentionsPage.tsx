@@ -7,7 +7,6 @@ import { Textarea } from '@/components/ui/textarea'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { useAuth } from '@/features/auth/AuthProvider'
 import { useGroup } from '@/features/groups/useGroups'
 import {
   hideIntention,
@@ -47,7 +46,6 @@ const UI = {
 
 export function IntentionsPage() {
   const { id: groupId } = useParams<{ id: string }>()
-  const { user } = useAuth()
   const { role } = useGroup(groupId)
   const { intentions, refresh } = useGroupIntentions(groupId)
   const [lang] = useLang()
@@ -60,10 +58,10 @@ export function IntentionsPage() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
-    if (!groupId || !user || !content.trim()) return
+    if (!groupId || !content.trim()) return
     setLoading(true)
     try {
-      await postIntention({ groupId, content, isAnonymous, userId: user.id })
+      await postIntention({ groupId, content, isAnonymous })
       setContent('')
       await refresh()
     } finally {

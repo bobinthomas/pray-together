@@ -65,8 +65,8 @@ function startState(userId: string | null): RewardsState {
 }
 
 export function RewardsProvider({ children }: { children: ReactNode }) {
-  const { user, isConfigured } = useAuth()
-  const userId = isConfigured ? (user?.id ?? null) : null
+  const { user } = useAuth()
+  const userId = user?.id ?? null
   const [state, setState] = useState(() => startState(userId))
   // The newest state, for changes made between two renders.
   const latest = useRef(state)
@@ -106,7 +106,7 @@ export function RewardsProvider({ children }: { children: ReactNode }) {
       applySetting(id, enabled)
       if (!enabled) return
       try {
-        const saved = await fetchEntries(id)
+        const saved = await fetchEntries()
         if (stale()) return
         change(id, (s) => ({ entries: mergeEntries(saved, s.entries), status: 'ready' }))
       } catch {
@@ -176,7 +176,7 @@ export function RewardsProvider({ children }: { children: ReactNode }) {
 
   const deleteHistory = useCallback(async () => {
     if (!userId) return
-    await deleteEntries(userId)
+    await deleteEntries()
     clearWaiting(userId)
     // A load that started earlier may still hold the deleted prayers.
     loadId.current += 1

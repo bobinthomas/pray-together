@@ -77,7 +77,7 @@ const UI = {
 
 export function GroupDetailPage() {
   const { id } = useParams<{ id: string }>()
-  const { user, profile } = useAuth()
+  const { profile } = useAuth()
   const { group, memberCount, isMember, role, loading, refresh } = useGroup(id)
   const { schedules } = useGroupSchedules(id)
   const { sessions } = useGroupSessions(id)
@@ -106,10 +106,10 @@ export function GroupDetailPage() {
   }
 
   async function handleJoin() {
-    if (!user || !id) return
+    if (!id) return
     setActionLoading(true)
     try {
-      await joinGroup(id, user.id)
+      await joinGroup(id)
       await refresh()
     } finally {
       setActionLoading(false)
@@ -117,10 +117,10 @@ export function GroupDetailPage() {
   }
 
   async function handleLeave() {
-    if (!user || !id) return
+    if (!id) return
     setActionLoading(true)
     try {
-      await leaveGroup(id, user.id)
+      await leaveGroup(id)
       await refresh()
     } finally {
       setActionLoading(false)
@@ -128,8 +128,8 @@ export function GroupDetailPage() {
   }
 
   async function handleInvite() {
-    if (!user || !id) return
-    const invite = await createInvite(id, user.id)
+    if (!id) return
+    const invite = await createInvite(id)
     const url = `${window.location.origin}/join/${invite.token}`
     setInviteUrl(url)
     if (navigator.share) {
@@ -144,7 +144,7 @@ export function GroupDetailPage() {
     setTimeout(() => setCopied(false), 2000)
   }
 
-  const recurringIds = new Set(schedules.filter((s) => s.recurrence_rule).map((s) => s.id))
+  const recurringIds = new Set(schedules.filter((s) => s.recurrence !== 'none').map((s) => s.id))
   const isLeader = role === 'leader' || role === 'admin'
 
   return (

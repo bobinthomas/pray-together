@@ -428,8 +428,9 @@ const room: Handler = async (call) => {
 const sound: Handler = async (call) => {
   const session = await requireSession(call)
   if (session.status !== 'live') throw new HttpError(409, 'not_live')
-  const token = soundIsSetUp(call.env) ? await roomOf(call.env, session.id).soundToken() : null
-  if (!token) throw new HttpError(503, 'no_sound')
+  if (!soundIsSetUp(call.env)) throw new HttpError(503, 'no_sound')
+  const token = await roomOf(call.env, session.id).soundToken()
+  if (!token) throw new HttpError(502, 'sound_failed')
   return json({ token })
 }
 
@@ -455,13 +456,14 @@ async function planDaily(db: D1Database, userId: string, now: string) {
 const prefs: Handler = async ({ db, user }) => {
   const row = await db
     .prepare(
-      `select reminder_30, reminder_10, daily_prompt, daily_prompt_time, garden_enabled,
+      `select user_id, reminder_30, reminder_10, daily_prompt, daily_prompt_time, garden_enabled,
          push_subscription is not null as push_on from prefs where user_id = ?`,
     )
     .bind(user.id)
     .first<Row>()
   if (!row) {
     return json({
+      user_id: user.id,
       reminder_30: true,
       reminder_10: true,
       daily_prompt: true,

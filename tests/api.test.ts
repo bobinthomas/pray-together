@@ -296,7 +296,7 @@ test('everyone in a live room gets sound from the same meeting', async () => {
     await new Promise((done) => setTimeout(done, 50))
     return Response.json({ data: path === 'POST meetings' ? { id: 'm1' } : { token: `t${seen.length}` } }, { status: 201 })
   }
-  assert.equal((await ben.call('POST', `sessions/${session}/sound`)).status, 503)
+  assert.equal((await ben.call('POST', `sessions/${session}/sound`)).status, 502)
   failing = false
   const answers = await Promise.all([anna, ben].map((p) => p.call('POST', `sessions/${session}/sound`)))
   assert.deepEqual(answers.map((a) => a.status), [200, 200])

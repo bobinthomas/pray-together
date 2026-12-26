@@ -6,7 +6,7 @@ import { Label } from '@/components/ui/label'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { LanguageSwitch } from '@/components/LanguageSwitch'
 import { useAuth } from '@/features/auth/AuthProvider'
-import { isSupabaseConfigured, requireSupabase } from '@/lib/supabase'
+import { api } from '@/lib/api'
 import { getUserTimezone } from '@/lib/utils'
 import { useLang } from '@/lib/language'
 import {
@@ -48,7 +48,7 @@ const UI = {
 } as const
 
 export function OnboardingPage() {
-  const { user, profile, refreshProfile } = useAuth()
+  const { profile, refreshProfile } = useAuth()
   const navigate = useNavigate()
   const [lang, setLang] = useLang()
   const t = UI[lang]
@@ -69,34 +69,17 @@ export function OnboardingPage() {
     setError(null)
     savePrayerChoices(prayers)
 
-    if (isSupabaseConfigured && user) {
-      try {
-        const client = requireSupabase()
-        const { error: profileError } = await client.from('profiles').upsert({
-          id: user.id,
-          display_name: displayName.trim(),
-          parish: parish.trim() || null,
-          timezone: getUserTimezone(),
-          onboarding_complete: true,
-          updated_at: new Date().toISOString(),
-        })
-        if (profileError) throw profileError
-
-        await client.from('notification_prefs').upsert({
-          user_id: user.id,
-          reminder_30: true,
-          reminder_10: true,
-          daily_prompt: true,
-          daily_prompt_time: '18:00',
-          updated_at: new Date().toISOString(),
-        })
-
-        await refreshProfile()
-      } catch (err) {
-        setError(err instanceof Error ? err.message : t.failed)
-        setLoading(false)
-        return
-      }
+    try {
+      await api('PUT', 'profile', {
+        display_name: displayName.trim(),
+        parish: parish.trim(),
+        timezone: getUserTimezone(),
+      })
+      await refreshProfile()
+    } catch {
+      setError(t.failed)
+      setLoading(false)
+      return
     }
 
     setLoading(false)

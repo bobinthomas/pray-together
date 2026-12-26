@@ -1,17 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
-import {
-  LiveKitRoom,
-  RoomAudioRenderer,
-  useLocalParticipant,
-  useRoomContext,
-} from '@livekit/components-react'
-import '@livekit/components-styles'
-import { RoomEvent } from 'livekit-client'
+import { useEffect, useState } from 'react'
 import { Mic, MicOff, PhoneOff } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/dialog'
 import { LoadingSpinner } from '@/components/ui/loading'
-import { LIVEKIT_URL, fetchLiveKitToken } from '@/lib/livekit'
 import { MYSTERY_ORDER, ROSARY_MYSTERIES, type MysterySet } from '@/lib/constants'
 import { useLang, type RosaryLang } from '@/lib/language'
 import { localDate } from '@/features/novena/progress'
@@ -20,21 +11,23 @@ import { RewardLine } from '@/features/rewards/RewardLine'
 import { useRewards, type Recorded } from '@/features/rewards/RewardsProvider'
 import { buildRosarySteps, getTodayMysterySet } from '@/features/rosary/rosary'
 import { RosaryPlayer } from '@/features/rosary/RosaryPlayer'
-
-const ROSARY_TOPIC = 'rosary'
+import type { Room } from '@/features/sessions/useRoom'
+import { useSound, type Sound } from '@/features/sessions/useSound'
 
 const UI = {
   en: {
     liveNote: 'Live prayer room — voice only, reverent silence between decades.',
-    liveUnavailable: 'Could not connect to the live prayer room.',
-    lost: 'The connection to the prayer room was lost. The session is still open for everyone else.',
-    reconnect: 'Reconnect',
+    lost: 'The connection to the prayer room was lost. Connecting again…',
+    soundLost: 'The sound is not connected. The beads still move for everyone.',
+    soundUnavailable: 'This room has no sound yet. Pray along with the beads.',
+    micBlocked: 'The microphone is blocked. You can hear the others, but they cannot hear you.',
+    connecting: 'Connecting the sound…',
+    reconnect: 'Connect the sound',
     leaveShort: 'Leave',
     end: 'End session',
     endTitle: 'End the session for everyone?',
     endDesc: 'Everyone will leave the prayer room.',
     keepPraying: 'Keep praying',
-    setUrl: 'Set VITE_LIVEKIT_URL to enable live prayer rooms.',
     leading: 'You are leading',
     mute: 'Mute microphone',
     unmute: 'Unmute microphone',
@@ -43,15 +36,17 @@ const UI = {
   },
   ml: {
     liveNote: 'ലൈവ് പ്രാർത്ഥനാ മുറി — ശബ്ദം മാത്രം, ദശകങ്ങൾക്കിടയിൽ മൗനം.',
-    liveUnavailable: 'ലൈവ് പ്രാർത്ഥനാ മുറിയിലേക്ക് ബന്ധിപ്പിക്കാൻ കഴിഞ്ഞില്ല.',
-    lost: 'പ്രാർത്ഥനാ മുറിയുമായുള്ള ബന്ധം നഷ്ടപ്പെട്ടു. മറ്റുള്ളവർക്ക് സെഷൻ തുടരുന്നുണ്ട്.',
-    reconnect: 'വീണ്ടും ബന്ധിപ്പിക്കുക',
+    lost: 'പ്രാർത്ഥനാ മുറിയുമായുള്ള ബന്ധം നഷ്ടപ്പെട്ടു. വീണ്ടും ബന്ധിപ്പിക്കുന്നു…',
+    soundLost: 'ശബ്ദം ബന്ധിപ്പിച്ചിട്ടില്ല. മണികൾ എല്ലാവർക്കും നീങ്ങുന്നുണ്ട്.',
+    soundUnavailable: 'ഈ മുറിയിൽ ഇപ്പോൾ ശബ്ദം ലഭ്യമല്ല. മണികൾക്കൊപ്പം പ്രാർത്ഥിക്കുക.',
+    micBlocked: 'മൈക്രോഫോൺ തടഞ്ഞിരിക്കുന്നു. നിങ്ങൾക്ക് മറ്റുള്ളവരെ കേൾക്കാം, പക്ഷേ അവർക്ക് നിങ്ങളെ കേൾക്കാനാവില്ല.',
+    connecting: 'ശബ്ദം ബന്ധിപ്പിക്കുന്നു…',
+    reconnect: 'ശബ്ദം ബന്ധിപ്പിക്കുക',
     leaveShort: 'വിടുക',
     end: 'അവസാനിപ്പിക്കുക',
     endTitle: 'എല്ലാവർക്കുമായി സെഷൻ അവസാനിപ്പിക്കണോ?',
     endDesc: 'എല്ലാവരും പ്രാർത്ഥനാ മുറിയിൽ നിന്ന് പുറത്താകും.',
     keepPraying: 'പ്രാർത്ഥന തുടരുക',
-    setUrl: 'ലൈവ് പ്രാർത്ഥനാ മുറികൾക്കായി VITE_LIVEKIT_URL സജ്ജീകരിക്കുക.',
     leading: 'നിങ്ങളാണ് നയിക്കുന്നത്',
     mute: 'മൈക്രോഫോൺ നിശ്ശബ്ദമാക്കുക',
     unmute: 'മൈക്രോഫോൺ ഓണാക്കുക',
@@ -60,25 +55,60 @@ const UI = {
   },
 } as const
 
+/** What is wrong with the connection or the sound, and the way to fix it. */
+function LiveNotice({ connected, sound }: { connected: boolean; sound: Sound }) {
+  const [lang] = useLang()
+  const t = UI[lang]
+  if (!connected) {
+    return (
+      <p className="text-center text-sm text-destructive" role="alert">
+        {t.lost}
+      </p>
+    )
+  }
+  if (sound.state === 'lost') {
+    return (
+      <div className="flex flex-col items-center gap-2 text-center text-sm" role="alert">
+        <p>{t.soundLost}</p>
+        <Button size="sm" variant="outline" onClick={sound.reconnect}>
+          {t.reconnect}
+        </Button>
+      </div>
+    )
+  }
+  const note =
+    sound.state === 'unavailable'
+      ? t.soundUnavailable
+      : sound.state === 'connecting'
+        ? t.connecting
+        : sound.micBlocked
+          ? t.micBlocked
+          : null
+  return (
+    note && (
+      <p className="text-center text-sm text-muted-foreground" role="status">
+        {note}
+      </p>
+    )
+  )
+}
+
 function LiveControls({
   isLeader,
+  connected,
+  sound,
   onLeave,
   error,
 }: {
   isLeader: boolean
+  connected: boolean
+  sound: Sound
   onLeave: () => void
   error?: string
 }) {
-  const { localParticipant } = useLocalParticipant()
   const [lang] = useLang()
   const t = UI[lang]
-  const [muted, setMuted] = useState(false)
   const [confirmEnd, setConfirmEnd] = useState(false)
-
-  function toggleMute() {
-    localParticipant.setMicrophoneEnabled(muted)
-    setMuted(!muted)
-  }
 
   return (
     <div className="space-y-2">
@@ -87,10 +117,17 @@ function LiveControls({
           {error}
         </p>
       )}
+      <LiveNotice connected={connected} sound={sound} />
       <div className="flex justify-center gap-3">
-        <Button variant={muted ? 'destructive' : 'secondary'} onClick={toggleMute} aria-label={muted ? t.unmute : t.mute}>
-          {muted ? <MicOff className="h-5 w-5" /> : <Mic className="h-5 w-5" />}
-        </Button>
+        {sound.state === 'on' && (
+          <Button
+            variant={sound.micOn ? 'secondary' : 'destructive'}
+            onClick={sound.toggleMic}
+            aria-label={sound.micOn ? t.mute : t.unmute}
+          >
+            {sound.micOn ? <Mic className="h-5 w-5" /> : <MicOff className="h-5 w-5" />}
+          </Button>
+        )}
         <Button
           variant="outline"
           className="text-destructive"
@@ -111,12 +148,6 @@ function LiveControls({
       />
     </div>
   )
-}
-
-interface SharedRosary {
-  mysterySet: MysterySet
-  lang: RosaryLang
-  index: number
 }
 
 interface LeaderPlace {
@@ -183,97 +214,64 @@ function useLiveReward(roomName: string, place: LeaderPlace | null): Recorded | 
 }
 
 /**
- * The leader picks the mysteries and moves the beads. Each move is sent to the
- * room as a data message, and everyone else follows the same step.
+ * The leader picks the mysteries and moves the beads. Each move goes to the
+ * room, and everyone else follows the same step.
  */
-function SharedRosaryStudio({
-  roomName,
+export function LivePrayerRoom({
+  sessionId,
+  room,
   isLeader,
   onLeave,
+  onEnd,
   error,
 }: {
-  roomName: string
+  sessionId: string
+  room: Room
   isLeader: boolean
+  /** Go back to the group. The session stays open. */
   onLeave: () => void
+  /** End the session for everyone. Leader only. */
+  onEnd: () => void
+  /** Shown next to the controls when an action failed. */
   error?: string
 }) {
-  const room = useRoomContext()
+  const roomName = `session-${sessionId}`
+  const { connected, place: shared, send } = room
+  const sound = useSound(sessionId)
   const [lang, setLang] = useLang()
   const t = UI[lang]
-  const [shared, setShared] = useState<SharedRosary | null>(null)
-  const [place, setPlace] = useState(() => (isLeader ? readLeaderPlace(roomName) : null))
+  const [own, setOwn] = useState(() => (isLeader ? readLeaderPlace(roomName) : null))
+  // On another phone the leader continues from the bead that everyone sees.
+  const place = own ?? shared
   const reward = useLiveReward(roomName, isLeader ? place : shared)
 
-  useEffect(() => {
-    const onData = (payload: Uint8Array, _participant?: unknown, _kind?: unknown, topic?: string) => {
-      if (topic !== ROSARY_TOPIC) return
-      try {
-        const message = JSON.parse(new TextDecoder().decode(payload)) as Partial<SharedRosary>
-        if (typeof message.mysterySet !== 'string' || !(message.mysterySet in ROSARY_MYSTERIES)) return
-        if (message.lang !== 'en' && message.lang !== 'ml') return
-        if (typeof message.index !== 'number' || message.index < 0 || message.index > 78) return
-        setShared({
-          mysterySet: message.mysterySet as MysterySet,
-          lang: message.lang,
-          index: message.index,
-        })
-      } catch {
-        // Ignore malformed messages.
-      }
-    }
-    room.on(RoomEvent.DataReceived, onData)
-    return () => {
-      room.off(RoomEvent.DataReceived, onData)
-    }
-  }, [room])
-
   function publish(mysterySet: MysterySet, index: number, nextLang: RosaryLang = lang) {
-    const payload: SharedRosary = { mysterySet, lang: nextLang, index }
-    void room.localParticipant
-      .publishData(new TextEncoder().encode(JSON.stringify(payload)), {
-        reliable: true,
-        topic: ROSARY_TOPIC,
-      })
-      .catch(() => {
-        // The room is disconnected.
-      })
+    send({ mysterySet, lang: nextLang, index })
   }
 
+  // The leader may have moved on while there was no connection.
+  useEffect(() => {
+    if (connected && isLeader && own) send({ ...own, lang })
+    // Only when the connection is back. Each move is already sent by itself.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [connected, isLeader])
+
   function moveTo(next: LeaderPlace) {
-    setPlace(next)
+    setOwn(next)
     saveLeaderPlace(roomName, next)
     publish(next.mysterySet, next.index)
   }
 
-  // Send the current place when the leader reconnects and when someone joins,
-  // so nobody waits for the next bead.
-  const sendPlaceRef = useRef(() => {})
-  useEffect(() => {
-    sendPlaceRef.current = () => {
-      if (isLeader && place) publish(place.mysterySet, place.index)
-    }
-  })
-  useEffect(() => {
-    if (!isLeader) return
-    let timer: number | undefined
-    // A new participant needs a moment before it can receive data.
-    const send = () => {
-      window.clearTimeout(timer)
-      timer = window.setTimeout(() => sendPlaceRef.current(), 1000)
-    }
-    room.on(RoomEvent.Connected, send)
-    room.on(RoomEvent.ParticipantConnected, send)
-    return () => {
-      window.clearTimeout(timer)
-      room.off(RoomEvent.Connected, send)
-      room.off(RoomEvent.ParticipantConnected, send)
-    }
-  }, [room, isLeader])
-
   const controls = (
     <div className="space-y-3">
       <RewardLine kind="rosary" result={reward} compact />
-      <LiveControls isLeader={isLeader} onLeave={onLeave} error={error} />
+      <LiveControls
+        isLeader={isLeader}
+        connected={connected}
+        sound={sound}
+        onLeave={isLeader ? onEnd : onLeave}
+        error={error}
+      />
     </div>
   )
 
@@ -297,6 +295,7 @@ function SharedRosaryStudio({
           />
         ) : (
           <div className="space-y-4">
+            <p className="text-center text-sm text-muted-foreground">{t.liveNote}</p>
             <p className="text-sm text-muted-foreground">{t.chooseMystery}</p>
             <div className="grid grid-cols-2 gap-2">
               {MYSTERY_ORDER.map((set) => (
@@ -320,6 +319,7 @@ function SharedRosaryStudio({
   if (!shared) {
     return (
       <div className="space-y-4 py-6 text-center">
+        <p className="text-sm text-muted-foreground">{t.liveNote}</p>
         <LoadingSpinner />
         <p className="text-sm text-muted-foreground">{t.waiting}</p>
         {controls}
@@ -338,90 +338,5 @@ function SharedRosaryStudio({
         allowVoice={false}
         persist={false}
       />
-  )
-}
-
-export function LivePrayerRoom({
-  roomName,
-  isLeader,
-  onLeave,
-  onEnd,
-  error,
-}: {
-  roomName: string
-  isLeader: boolean
-  /** Go back to the group. The session stays open. */
-  onLeave: () => void
-  /** End the session for everyone. Leader only. */
-  onEnd: () => void
-  /** Shown next to the controls when an action failed. */
-  error?: string
-}) {
-  const [token, setToken] = useState<string | null>(null)
-  const [problem, setProblem] = useState<'failed' | 'lost' | null>(null)
-  const [attempt, setAttempt] = useState(0)
-  const [lang] = useLang()
-  const t = UI[lang]
-
-  useEffect(() => {
-    let current = true
-    fetchLiveKitToken(roomName)
-      .then((next) => current && setToken(next))
-      .catch(() => current && setProblem('failed'))
-    return () => {
-      current = false
-    }
-  }, [roomName, attempt])
-
-  function reconnect() {
-    setToken(null)
-    setProblem(null)
-    setAttempt((n) => n + 1)
-  }
-
-  if (problem) {
-    return (
-      <div className="space-y-4 text-center">
-        <p role="alert">{problem === 'lost' ? t.lost : t.liveUnavailable}</p>
-        <div className="flex flex-col gap-3">
-          <Button size="lg" onClick={reconnect}>
-            {t.reconnect}
-          </Button>
-          <Button variant="outline" onClick={onLeave}>
-            {t.leaveShort}
-          </Button>
-        </div>
-      </div>
-    )
-  }
-
-  if (!token || !LIVEKIT_URL) {
-    return (
-      <div className="space-y-4 text-center">
-        <LoadingSpinner />
-        {!LIVEKIT_URL && <p className="text-sm text-muted-foreground">{t.setUrl}</p>}
-      </div>
-    )
-  }
-
-  return (
-    <LiveKitRoom
-      token={token}
-      serverUrl={LIVEKIT_URL}
-      connect
-      audio
-      video={false}
-      // A lost connection must never end the session for the others.
-      onDisconnected={() => setProblem('lost')}
-    >
-      <RoomAudioRenderer />
-      <p className="mb-4 text-center text-sm text-muted-foreground">{t.liveNote}</p>
-      <SharedRosaryStudio
-        roomName={roomName}
-        isLeader={isLeader}
-        onLeave={isLeader ? onEnd : onLeave}
-        error={error}
-      />
-    </LiveKitRoom>
   )
 }

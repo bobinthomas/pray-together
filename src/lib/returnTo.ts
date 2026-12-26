@@ -8,7 +8,7 @@ function isAppPath(path: unknown): path is string {
 
 /**
  * Remember where to go after login. Kept in localStorage so it survives the
- * Google redirect and an email confirmation link opened in a new tab.
+ * way through Google.
  */
 export function saveReturnTo(path: string, now = Date.now()) {
   if (!isAppPath(path)) return

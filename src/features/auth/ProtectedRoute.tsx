@@ -8,13 +8,13 @@ import { clearReturnTo, readReturnTo, saveReturnTo } from '@/lib/returnTo'
 const LINKED_PAGE = /^\/(groups|sessions)\/./
 
 export function ProtectedRoute({ children }: { children: React.ReactNode }) {
-  const { user, profile, loading, isConfigured } = useAuth()
+  const { user, profile, loading } = useAuth()
   const location = useLocation()
 
   const path = location.pathname
   const needsOnboarding = Boolean(profile && !profile.onboarding_complete)
-  const interrupted = isConfigured && !loading && (!user || needsOnboarding)
-  const arrived = isConfigured && Boolean(user && profile?.onboarding_complete)
+  const interrupted = !loading && (!user || needsOnboarding)
+  const arrived = Boolean(user && profile?.onboarding_complete)
 
   // Remember the page when login or onboarding gets in the way. Forget it on arrival.
   useEffect(() => {
@@ -30,10 +30,6 @@ export function ProtectedRoute({ children }: { children: React.ReactNode }) {
     )
   }
 
-  if (!isConfigured) {
-    return <>{children}</>
-  }
-
   if (!user) {
     return <Navigate to="/login" replace />
   }
@@ -42,7 +38,7 @@ export function ProtectedRoute({ children }: { children: React.ReactNode }) {
     return <Navigate to="/onboarding" replace />
   }
 
-  // Every login method lands on the home page. Continue to the remembered page from there.
+  // Sign-in lands on the home page. Continue to the remembered page from there.
   const returnTo = arrived && path === '/' ? readReturnTo() : null
   if (returnTo && returnTo !== '/') return <Navigate to={returnTo} replace />
 

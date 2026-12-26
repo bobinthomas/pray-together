@@ -39,7 +39,7 @@ export function JoinPage() {
       }
       clearReturnTo()
       try {
-        const groupId = await redeemInvite(token, user.id)
+        const groupId = await redeemInvite(token)
         navigate(`/groups/${groupId}`, { replace: true })
       } catch {
         setFailed(true)

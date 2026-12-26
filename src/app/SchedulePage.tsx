@@ -22,7 +22,6 @@ const UI = {
       completed: 'Completed',
       cancelled: 'Cancelled',
     },
-    mode: { live: 'Live', async: 'Guided' },
   },
   ml: {
     title: 'എന്റെ സമയക്രമം',
@@ -37,7 +36,6 @@ const UI = {
       completed: 'പൂർത്തിയായി',
       cancelled: 'റദ്ദാക്കി',
     },
-    mode: { live: 'ലൈവ്', async: 'ഗൈഡഡ്' },
   },
 } as const
 
@@ -73,7 +71,6 @@ export function SchedulePage() {
                     {formatSessionTime(session.starts_at, profile?.timezone)}
                   </p>
                   <div className="mt-1 flex flex-wrap gap-2">
-                    {session.status !== 'live' && <Badge variant="outline">{t.mode[session.mode]}</Badge>}
                     <Badge variant={session.status === 'live' ? 'accent' : 'secondary'}>
                       {t.status[session.status]}
                     </Badge>

@@ -47,6 +47,7 @@ const UI = {
     gardenLink: 'See my garden',
     privacy: 'Privacy Policy',
     signOut: 'Sign out',
+    signOutFailed: 'You are still signed in. Check your connection and try again.',
   },
   ml: {
     title: 'പ്രൊഫൈൽ',
@@ -76,6 +77,7 @@ const UI = {
     gardenLink: 'എന്റെ പൂന്തോട്ടം കാണുക',
     privacy: 'സ്വകാര്യതാ നയം',
     signOut: 'സൈൻ ഔട്ട്',
+    signOutFailed: 'നിങ്ങൾ ഇപ്പോഴും സൈൻ ഇൻ ആണ്. ഇന്റർനെറ്റ് ബന്ധം പരിശോധിച്ച് വീണ്ടും ശ്രമിക്കുക.',
   },
 } as const
 
@@ -90,12 +92,12 @@ export function ProfilePage() {
   const garden = useRewards()
   const [gardenBusy, setGardenBusy] = useState(false)
   const [gardenFailed, setGardenFailed] = useState(false)
+  const [signOutFailed, setSignOutFailed] = useState(false)
 
   async function togglePref(key: 'reminder_30' | 'reminder_10' | 'daily_prompt', value: boolean) {
-    if (!user) return
     setPrefFailed(false)
     try {
-      await updateNotificationPrefs(user.id, { [key]: value })
+      await updateNotificationPrefs({ [key]: value })
       await refresh()
     } catch {
       setPrefFailed(true)
@@ -114,12 +116,11 @@ export function ProfilePage() {
   }
 
   async function handlePushToggle(enabled: boolean) {
-    if (!user) return
     setPushError(null)
     setPushBusy(true)
     try {
-      if (enabled) await subscribeToPush(user.id)
-      else await unsubscribeFromPush(user.id)
+      if (enabled) await subscribeToPush()
+      else await unsubscribeFromPush()
       await refresh()
     } catch (err) {
       setPushError(err instanceof PushError ? t[err.problem] : t.saveFailed)
@@ -208,7 +209,7 @@ export function ProfilePage() {
             <Label htmlFor="push">{t.push}</Label>
             <Switch
               id="push"
-              checked={!!prefs?.push_subscription}
+              checked={prefs?.push_on ?? false}
               disabled={pushBusy}
               onCheckedChange={handlePushToggle}
             />
@@ -219,7 +220,7 @@ export function ProfilePage() {
             </p>
           ) : (
             <p className="text-sm text-muted-foreground">
-              {prefs?.push_subscription ? t.pushOn : t.pushOff}
+              {prefs?.push_on ? t.pushOn : t.pushOff}
             </p>
           )}
         </CardContent>
@@ -262,9 +263,14 @@ export function ProfilePage() {
         <Button asChild variant="outline" className="w-full">
           <Link to="/privacy">{t.privacy}</Link>
         </Button>
-        <Button variant="ghost" className="w-full text-destructive" onClick={() => signOut()}>
+        <Button variant="ghost" className="w-full text-destructive" onClick={() => signOut().catch(() => setSignOutFailed(true))}>
           <LogOut className="h-4 w-4" /> {t.signOut}
         </Button>
+        {signOutFailed && (
+          <p className="text-center text-sm text-destructive" role="alert">
+            {t.signOutFailed}
+          </p>
+        )}
       </div>
     </div>
   )

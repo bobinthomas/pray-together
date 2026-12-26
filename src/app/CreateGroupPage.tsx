@@ -7,7 +7,6 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
-import { useAuth } from '@/features/auth/AuthProvider'
 import { createGroup } from '@/features/groups/useGroups'
 import { LANGUAGES } from '@/lib/constants'
 import { useLang } from '@/lib/language'
@@ -53,7 +52,6 @@ const UI = {
 } as const
 
 export function CreateGroupPage() {
-  const { user } = useAuth()
   const navigate = useNavigate()
   const [lang] = useLang()
   const t = UI[lang]
@@ -73,7 +71,6 @@ export function CreateGroupPage() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
-    if (!user) return
     setLoading(true)
     setError(null)
     try {
@@ -85,11 +82,10 @@ export function CreateGroupPage() {
         locationType,
         locationDetails: locationDetails.trim(),
         languages,
-        userId: user.id,
       })
       navigate(`/groups/${group.id}`)
-    } catch (err) {
-      setError(err instanceof Error ? err.message : t.failed)
+    } catch {
+      setError(t.failed)
     } finally {
       setLoading(false)
     }

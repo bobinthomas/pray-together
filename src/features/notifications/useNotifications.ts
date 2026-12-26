@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
-import { VAPID_PUBLIC_KEY } from '@/lib/constants'
-import { isSupabaseConfigured, requireSupabase } from '@/lib/supabase'
-import type { Database, NotificationPrefs } from '@/types/database'
+import { api } from '@/lib/api'
+import type { NotificationPrefs } from '@/types/database'
 
 function urlBase64ToUint8Array(base64String: string) {
   const padding = '='.repeat((4 - (base64String.length % 4)) % 4)
@@ -15,20 +14,11 @@ export function useNotificationPrefs() {
   const [loading, setLoading] = useState(true)
 
   const refresh = useCallback(async () => {
-    if (!isSupabaseConfigured) {
-      setLoading(false)
-      return
+    try {
+      setPrefs(await api<NotificationPrefs>('GET', 'prefs'))
+    } catch {
+      // Keep the settings that are already there.
     }
-    const client = requireSupabase()
-    const {
-      data: { user },
-    } = await client.auth.getUser()
-    if (!user) {
-      setLoading(false)
-      return
-    }
-    const { data } = await client.from('notification_prefs').select('*').eq('user_id', user.id).maybeSingle()
-    setPrefs(data)
     setLoading(false)
   }, [])
 
@@ -39,20 +29,10 @@ export function useNotificationPrefs() {
   return { prefs, loading, refresh }
 }
 
-export async function updateNotificationPrefs(
-  userId: string,
-  updates: Partial<Pick<NotificationPrefs, 'reminder_30' | 'reminder_10' | 'daily_prompt' | 'daily_prompt_time'>>,
+export function updateNotificationPrefs(
+  updates: Partial<Pick<NotificationPrefs, 'reminder_30' | 'reminder_10' | 'daily_prompt'>>,
 ) {
-  const client = requireSupabase()
-  const { error } = await client.from('notification_prefs').upsert(
-    {
-      user_id: userId,
-      ...updates,
-      updated_at: new Date().toISOString(),
-    },
-    { onConflict: 'user_id' },
-  )
-  if (error) throw error
+  return api('PATCH', 'prefs', updates)
 }
 
 export type PushProblem = 'unsupported' | 'notConfigured' | 'denied'
@@ -67,52 +47,31 @@ export class PushError extends Error {
   }
 }
 
-export async function subscribeToPush(userId: string) {
+export async function subscribeToPush() {
   if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
     throw new PushError('unsupported')
   }
-  if (!VAPID_PUBLIC_KEY) {
-    throw new PushError('notConfigured')
-  }
-
+  // Ask first: a phone shows this question only shortly after the tap.
   const permission = await Notification.requestPermission()
   if (permission !== 'granted') {
     throw new PushError('denied')
+  }
+  const { key } = await api<{ key: string | null }>('GET', 'push-key')
+  if (!key) {
+    throw new PushError('notConfigured')
   }
 
   const registration = await navigator.serviceWorker.ready
   const subscription = await registration.pushManager.subscribe({
     userVisibleOnly: true,
-    applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY),
+    applicationServerKey: urlBase64ToUint8Array(key),
   })
-
-  const client = requireSupabase()
-  const { error } = await client.from('notification_prefs').upsert(
-    {
-      user_id: userId,
-      push_subscription: JSON.parse(JSON.stringify(subscription.toJSON())) as Database['public']['Tables']['notification_prefs']['Insert']['push_subscription'],
-      updated_at: new Date().toISOString(),
-    },
-    { onConflict: 'user_id' },
-  )
-  if (error) throw error
-
-  return subscription
+  await api('PATCH', 'prefs', { push_subscription: subscription.toJSON() })
 }
 
-export async function unsubscribeFromPush(userId: string) {
+export async function unsubscribeFromPush() {
   const registration = await navigator.serviceWorker.ready
   const subscription = await registration.pushManager.getSubscription()
   if (subscription) await subscription.unsubscribe()
-
-  const client = requireSupabase()
-  const { error } = await client.from('notification_prefs').upsert(
-    {
-      user_id: userId,
-      push_subscription: null,
-      updated_at: new Date().toISOString(),
-    },
-    { onConflict: 'user_id' },
-  )
-  if (error) throw error
+  await api('PATCH', 'prefs', { push_subscription: null })
 }

@@ -9,7 +9,6 @@ import { RewardsProvider } from '@/features/rewards/RewardsProvider'
 const HomePage = lazy(() => import('@/app/HomePage').then((m) => ({ default: m.HomePage })))
 const PrayPage = lazy(() => import('@/app/PrayPage').then((m) => ({ default: m.PrayPage })))
 const LoginPage = lazy(() => import('@/app/LoginPage').then((m) => ({ default: m.LoginPage })))
-const SignupPage = lazy(() => import('@/app/SignupPage').then((m) => ({ default: m.SignupPage })))
 const OnboardingPage = lazy(() => import('@/app/OnboardingPage').then((m) => ({ default: m.OnboardingPage })))
 const GroupsPage = lazy(() => import('@/app/GroupsPage').then((m) => ({ default: m.GroupsPage })))
 const CreateGroupPage = lazy(() => import('@/app/CreateGroupPage').then((m) => ({ default: m.CreateGroupPage })))
@@ -39,7 +38,6 @@ export function AppRouter() {
           <Suspense fallback={<PageLoader />}>
             <Routes>
               <Route path="/login" element={<LoginPage />} />
-              <Route path="/signup" element={<SignupPage />} />
               <Route
                 path="/onboarding"
                 element={

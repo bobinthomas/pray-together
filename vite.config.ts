@@ -3,9 +3,12 @@ import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
+// @ts-expect-error A plain script without types.
+import { devSignIn } from './scripts/dev-sign-in.mjs'
 
 export default defineConfig({
   plugins: [
+    devSignIn(),
     react(),
     tailwindcss(),
     VitePWA({
@@ -29,28 +32,25 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
         importScripts: ['push-sw.js'],
-        runtimeCaching: [
-          {
-            urlPattern: /^https:\/\/.*\.supabase\.co\/storage\/v1\/object\/public\/.*/i,
-            handler: 'CacheFirst',
-            options: {
-              cacheName: 'guided-audio',
-              expiration: { maxEntries: 10, maxAgeSeconds: 60 * 60 * 24 * 30 },
-            },
-          },
-          {
-            urlPattern: /^https:\/\/.*\.supabase\.co\/rest\/v1\/(schedules|sessions).*/i,
-            handler: 'NetworkFirst',
-            options: {
-              cacheName: 'schedules-cache',
-              networkTimeoutSeconds: 5,
-              expiration: { maxEntries: 50, maxAgeSeconds: 60 * 60 * 24 },
-            },
-          },
-        ],
+        // Large, and only of use in a live room, which needs a connection anyway.
+        globIgnores: ['**/realtimekit-*.js'],
+        // Signing in goes through the server, so it must not get the saved app page.
+        navigateFallbackDenylist: [/^\/api\//],
       },
     }),
   ],
+  build: {
+    rolldownOptions: {
+      output: {
+        chunkFileNames: (chunk) =>
+          chunk.moduleIds.some((id) => id.includes('@cloudflare/realtimekit'))
+            ? 'assets/realtimekit-[hash].js'
+            : 'assets/[name]-[hash].js',
+      },
+    },
+  },
+  // The server runs next to this one: npm run dev:api
+  server: { proxy: { '/api': { target: 'http://localhost:8787', ws: true } } },
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),

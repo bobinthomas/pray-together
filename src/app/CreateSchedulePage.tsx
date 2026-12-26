@@ -6,7 +6,6 @@ import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useAuth } from '@/features/auth/AuthProvider'
 import { createSchedule } from '@/features/scheduling/useSchedules'
 import { useLang } from '@/lib/language'
 import { getUserTimezone } from '@/lib/utils'
@@ -50,7 +49,6 @@ export function CreateSchedulePage() {
   const [lang] = useLang()
   const t = UI[lang]
   const { id: groupId } = useParams<{ id: string }>()
-  const { user } = useAuth()
   const navigate = useNavigate()
   const [title, setTitle] = useState<string>(t.defaultTitle)
   const [date, setDate] = useState('')
@@ -62,7 +60,7 @@ export function CreateSchedulePage() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
-    if (!groupId || !user) return
+    if (!groupId) return
     setLoading(true)
     setError(null)
     try {
@@ -74,11 +72,10 @@ export function CreateSchedulePage() {
         durationMinutes: parseInt(duration, 10),
         timezone: getUserTimezone(),
         recurrence,
-        userId: user.id,
       })
       navigate(`/groups/${groupId}`)
-    } catch (err) {
-      setError(err instanceof Error ? err.message : t.failed)
+    } catch {
+      setError(t.failed)
     } finally {
       setLoading(false)
     }

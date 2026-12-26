@@ -27,7 +27,6 @@ const UI = {
     join: 'Join',
     yourGroups: 'Your Groups',
     discover: 'Discover',
-    connect: 'Connect Supabase to enable groups and sessions. See README for setup.',
     noGroups: 'No groups yet',
     noGroupsDesc: 'Create a prayer group or join one in your community.',
     members: (n: number) => `${n} members`,
@@ -50,7 +49,6 @@ const UI = {
     join: 'ചേരുക',
     yourGroups: 'നിങ്ങളുടെ ഗ്രൂപ്പുകൾ',
     discover: 'കണ്ടെത്തുക',
-    connect: 'ഗ്രൂപ്പുകൾക്കും സെഷനുകൾക്കും Supabase ബന്ധിപ്പിക്കുക. സജ്ജീകരണത്തിന് README കാണുക.',
     noGroups: 'ഗ്രൂപ്പുകൾ ഇതുവരെ ഇല്ല',
     noGroupsDesc: 'ഒരു പ്രാർത്ഥന ഗ്രൂപ്പ് തുടങ്ങുക അല്ലെങ്കിൽ നിങ്ങളുടെ സമൂഹത്തിലെ ഒന്നിൽ ചേരുക.',
     members: (n: number) => `${n} അംഗങ്ങൾ`,
@@ -63,7 +61,7 @@ const UI = {
 export function HomePage() {
   const [lang] = useLang()
   const t = UI[lang]
-  const { profile, isConfigured } = useAuth()
+  const { profile } = useAuth()
   const { groups, loading: groupsLoading } = useMyGroups()
   const { sessions, loading: sessionsLoading } = useUpcomingSessions()
 
@@ -150,11 +148,7 @@ export function HomePage() {
             {t.discover}
           </Link>
         </div>
-        {!isConfigured ? (
-          <Card>
-            <CardContent className="p-4 text-sm text-muted-foreground">{t.connect}</CardContent>
-          </Card>
-        ) : groupsLoading ? (
+        {groupsLoading ? (
           <LoadingSpinner />
         ) : groups.length === 0 ? (
           <EmptyState title={t.noGroups} description={t.noGroupsDesc} />

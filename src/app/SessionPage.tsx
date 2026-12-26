@@ -13,6 +13,7 @@ import {
   useSession,
 } from '@/features/scheduling/useSchedules'
 import { AsyncPrayerPlayer } from '@/features/sessions/AsyncPrayerPlayer'
+import { useRoom } from '@/features/sessions/useRoom'
 import { useLang } from '@/lib/language'
 import { formatSessionTime } from '@/lib/utils'
 
@@ -66,6 +67,8 @@ export function SessionPage() {
   const [lang] = useLang()
   const t = UI[lang]
   const { session, loading, refresh } = useSession(id)
+  const ended = session?.status === 'completed' || session?.status === 'cancelled'
+  const room = useRoom(session && !ended ? session.id : undefined, refresh)
   const joinedRef = useRef(false)
   const [actionError, setActionError] = useState(false)
 
@@ -73,7 +76,7 @@ export function SessionPage() {
     async function markJoined() {
       if (!id || !user || joinedRef.current) return
       joinedRef.current = true
-      await joinSession(id, user.id)
+      await joinSession(id)
     }
     markJoined()
   }, [id, user])
@@ -102,7 +105,7 @@ export function SessionPage() {
     if (!id || !user) return
     setActionError(false)
     try {
-      await startLiveSession(id, user.id)
+      await startLiveSession(id)
       await refresh()
     } catch {
       setActionError(true)
@@ -119,8 +122,6 @@ export function SessionPage() {
       setActionError(true)
     }
   }
-
-  const ended = session.status === 'completed' || session.status === 'cancelled'
 
   return (
     <div className="px-4 py-6">
@@ -156,10 +157,11 @@ export function SessionPage() {
           title={session.status === 'cancelled' ? t.cancelledTitle : t.ended}
           description={session.status === 'cancelled' ? t.cancelledDesc : t.endedDesc}
         />
-      ) : session.status === 'live' && session.livekit_room_name ? (
+      ) : session.status === 'live' ? (
         <Suspense fallback={<LoadingSpinner />}>
           <LivePrayerRoom
-            roomName={session.livekit_room_name}
+            sessionId={session.id}
+            room={room}
             isLeader={isLeader}
             onLeave={() => navigate(`/groups/${groupId}`)}
             onEnd={() => void handleComplete()}

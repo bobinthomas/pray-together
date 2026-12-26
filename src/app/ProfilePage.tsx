@@ -263,14 +263,14 @@ export function ProfilePage() {
         <Button asChild variant="outline" className="w-full">
           <Link to="/privacy">{t.privacy}</Link>
         </Button>
-        <Button variant="ghost" className="w-full text-destructive" onClick={() => signOut().catch(() => setSignOutFailed(true))}>
-          <LogOut className="h-4 w-4" /> {t.signOut}
-        </Button>
         {signOutFailed && (
           <p className="text-center text-sm text-destructive" role="alert">
             {t.signOutFailed}
           </p>
         )}
+        <Button variant="ghost" className="w-full text-destructive" onClick={() => signOut().catch(() => setSignOutFailed(true))}>
+          <LogOut className="h-4 w-4" /> {t.signOut}
+        </Button>
       </div>
     </div>
   )

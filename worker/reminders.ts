@@ -6,8 +6,12 @@ import { nextDaily } from './time.ts'
 const MINUTE_MS = 60_000
 /** A reminder can be this late, in case a check was missed or there were too many. */
 const LATE_MS = 5 * MINUTE_MS
-/** The free plan allows 50 outside requests each run. */
-export const BATCH = 45
+/**
+ * The free plan allows 10 ms of computing time each run, and encrypting takes about 0.3 ms.
+ * A run that is stopped halfway loses its reminders, so stay well below. It also allows
+ * no more than 50 outside requests.
+ */
+export const BATCH = 20
 /** A Worker can have 6 connections open at once. */
 const AT_ONCE = 6
 const KEEP_MS = 3 * 24 * 60 * MINUTE_MS

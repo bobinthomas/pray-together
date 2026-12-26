@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 import { after, before, beforeEach, test } from 'node:test'
 import vm from 'node:vm'
 import { readSubscription } from '../worker/push.ts'
+import { BATCH } from '../worker/reminders.ts'
 import { startWorker } from './worker.ts'
 
 type App = Awaited<ReturnType<typeof startWorker>>
@@ -147,7 +148,7 @@ test('a phone that is gone is forgotten, and a failed reminder is tried again', 
 
 test('a big group is reached within the few minutes a reminder may be late', async () => {
   const anna = await phone('anna')
-  const others = Array.from({ length: 100 }, (_, i) => ({ id: `big-${i}` }))
+  const others = Array.from({ length: 4 * BATCH + 5 }, (_, i) => ({ id: `big-${i}` }))
   const [{ push_subscription }] = await app.rows('select push_subscription from prefs')
   const saved = JSON.parse(push_subscription as string)
   await app.db.batch(others.flatMap(({ id }) => [
@@ -156,13 +157,13 @@ test('a big group is reached within the few minutes a reminder may be late', asy
   ]))
   await session([anna, ...others], '2030-01-01T12:00:00.000Z')
   const each: number[] = []
-  for (const at of ['30', '31', '32', '33']) {
+  for (const at of ['30', '31', '32', '33', '34', '35']) {
     const had = inbox.length
     await app.minute(`2030-01-01T11:${at}:00Z`)
     each.push(inbox.length - had)
   }
-  assert.deepEqual(each, [45, 45, 11, 0])
-  assert.equal(new Set(inbox.map((m) => m.url)).size, 101)
+  assert.deepEqual(each, [BATCH, BATCH, BATCH, BATCH, 6, 0])
+  assert.equal(new Set(inbox.map((m) => m.url)).size, others.length + 1)
 })
 
 test('a missed check is made up for within five minutes, not later', async () => {

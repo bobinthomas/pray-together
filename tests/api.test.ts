@@ -276,6 +276,20 @@ test('the leader moves the beads and everyone follows, also those who come later
   assert.deepEqual((await ben.call('GET', `groups/${group}/sessions`)).body, [])
 })
 
+test('a phone that leaves gets its goodbye, and the others stay connected', async () => {
+  const { anna, ben, session } = await family()
+  await anna.call('POST', `sessions/${session}/start`)
+  const [leaving, staying] = [await ben.room(session), await ben.room(session)]
+  const codes: number[] = []
+  leaving.socket.addEventListener('close', (e) => codes.push(e.code))
+  leaving.socket.close(1000)
+  await eventually(() => codes.length === 1, 'connection closed')
+  assert.deepEqual(codes, [1000])
+  const leader = await anna.room(session)
+  leader.socket.send(JSON.stringify(place(1)))
+  await eventually(() => staying.got.length === 1, 'the others still get the beads')
+})
+
 test('people are counted once each', async () => {
   const { anna, ben, session } = await family()
   for (const who of [anna, ben, ben]) await who.call('PUT', `sessions/${session}/participation`)

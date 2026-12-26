@@ -77,7 +77,7 @@ Without these the beads of a live room still work, but there is no sound.
 
 ## Limits of the free plan
 
-- About 45 reminders each minute. A reminder can be five minutes late, so about 225 people can be reminded of prayers that start at the same time. The paid plan allows more: raise `BATCH` in `worker/reminders.ts`.
+- 20 reminders each minute. A reminder can be five minutes late, so about 100 people can be reminded of prayers that start at the same time. The paid plan allows more: raise `BATCH` in `worker/reminders.ts`.
 - Reminders go to one phone for each account, the last one where they were turned on.
 - Recordings for guided prayer (`public/audio`) are served whole. Check playback on an iPhone before relying on them.
 

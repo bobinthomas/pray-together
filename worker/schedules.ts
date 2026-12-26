@@ -4,8 +4,8 @@ import { dateOf, clock, occurrences, type Recurrence } from './time.ts'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 const AHEAD_MS = 14 * DAY_MS
-/** Few at a time, because the free plan gives each run little computing time. */
-const SCHEDULES_EACH_RUN = 3
+/** The free plan gives each run little computing time. Each schedule needs this once a day. */
+const SCHEDULES_EACH_RUN = 1
 
 export interface ScheduleRow {
   id: string

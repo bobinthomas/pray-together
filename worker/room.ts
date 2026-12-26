@@ -52,6 +52,12 @@ export class LiveRoom extends DurableObject<Env> {
     this.tell({ type: 'place', place }, socket)
   }
 
+  /** Without an answer the phone waits ten seconds before it sees the connection as closed. */
+  override webSocketClose(socket: WebSocket, code: number) {
+    // The codes for "no code" and "connection lost" cannot be sent.
+    socket.close(code === 1005 || code === 1006 ? 1000 : code)
+  }
+
   private tell(message: unknown, except?: WebSocket) {
     const text = JSON.stringify(message)
     for (const socket of this.ctx.getWebSockets()) {

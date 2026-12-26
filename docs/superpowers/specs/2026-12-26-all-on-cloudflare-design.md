@@ -19,7 +19,7 @@
 - **Sign-in**: Google's code flow with state, nonce and PKCE. The session is a random token in an HttpOnly cookie; the database holds only its hash. Changing requests must come from the app's own address.
 - **Live room**: one Durable Object for each session. It keeps the current bead, passes it on, and tells phones when a session starts or ends. Only the leader can move the beads.
 - **Sound**: RealtimeKit, voice only. The Worker hands out short tokens to members. The beads keep working when the sound does not.
-- **Reminders**: a job every minute, at most 45 messages each run because the free plan allows 50 outside requests. A reminder may be 5 minutes late, so about 225 people can be reminded of the same minute.
+- **Reminders**: a job every minute, at most 20 messages each run, because the free plan allows 10 ms of computing time and 45 messages took about 12 ms when measured. A reminder may be 5 minutes late, so about 100 people can be reminded of the same minute.
 - **Repeating schedules**: the same job keeps the next 14 days filled, at the same local time also when the clocks change.
 
 ## Rules that change

@@ -22,7 +22,7 @@ const POLICY: Record<'en' | 'ml', { title: string; updated: string; sections: Po
           'Account information: email, phone (optional), display name, parish (optional)',
           'Group membership and prayer session participation',
           'Prayer intentions (anonymous intentions do not reveal your identity to other members)',
-          'Prayers you finish (which Rosary or novena day) and the date, while your prayer garden is on',
+          'Prayers you finish while your prayer garden is on: which Rosary or novena day, the date and time, and the live session if you prayed in one',
           'Notification preferences and push subscription tokens',
         ],
       },
@@ -37,7 +37,7 @@ const POLICY: Record<'en' | 'ml', { title: string; updated: string; sections: Po
       },
       {
         title: 'Data sharing',
-        text: 'We do not sell your data. We use Supabase for authentication and database hosting, LiveKit for live audio rooms, and Cloudflare for app delivery. These processors handle data only as needed to provide the service.',
+        text: 'We do not sell your data. We use Supabase for authentication and database hosting, LiveKit for live audio rooms, and Cloudflare for app delivery. These processors handle data only as needed to provide the service. If you turn on reminders, they reach your phone, encrypted, through the push service of your browser, such as Google, Apple, Microsoft or Mozilla.',
       },
       {
         title: 'Your rights',
@@ -60,7 +60,7 @@ const POLICY: Record<'en' | 'ml', { title: string; updated: string; sections: Po
           'അക്കൗണ്ട് വിവരങ്ങൾ: ഇമെയിൽ, ഫോൺ (നിർബന്ധമില്ല), പ്രദർശിപ്പിക്കുന്ന പേര്, പള്ളി (നിർബന്ധമില്ല)',
           'ഗ്രൂപ്പ് അംഗത്വവും പ്രാർത്ഥനാ സെഷനുകളിലെ പങ്കാളിത്തവും',
           'പ്രാർത്ഥനാ ഉദ്ദേശ്യങ്ങൾ (പേരില്ലാതെ പങ്കിടുന്നവ മറ്റ് അംഗങ്ങൾക്ക് നിങ്ങൾ ആരെന്ന് വെളിപ്പെടുത്തില്ല)',
-          'പ്രാർത്ഥനാ പൂന്തോട്ടം ഓണായിരിക്കുമ്പോൾ നിങ്ങൾ പൂർത്തിയാക്കുന്ന പ്രാർത്ഥനകളും (ഏത് ജപമാല അല്ലെങ്കിൽ നൊവേന ദിവസം) തീയതിയും',
+          'പ്രാർത്ഥനാ പൂന്തോട്ടം ഓണായിരിക്കുമ്പോൾ നിങ്ങൾ പൂർത്തിയാക്കുന്ന പ്രാർത്ഥനകൾ: ഏത് ജപമാല അല്ലെങ്കിൽ നൊവേന ദിവസം, തീയതിയും സമയവും, ലൈവ് സെഷനിലാണെങ്കിൽ ആ സെഷനും',
           'അറിയിപ്പ് ക്രമീകരണങ്ങളും പുഷ് സബ്സ്ക്രിപ്ഷൻ ടോക്കണുകളും',
         ],
       },
@@ -75,7 +75,7 @@ const POLICY: Record<'en' | 'ml', { title: string; updated: string; sections: Po
       },
       {
         title: 'വിവരങ്ങൾ പങ്കിടൽ',
-        text: 'ഞങ്ങൾ നിങ്ങളുടെ വിവരങ്ങൾ വിൽക്കുന്നില്ല. ലോഗിനും ഡാറ്റാബേസിനും Supabase, ലൈവ് ഓഡിയോ മുറികൾക്ക് LiveKit, ആപ്പ് എത്തിക്കുന്നതിന് Cloudflare എന്നിവ ഉപയോഗിക്കുന്നു. സേവനം നൽകാൻ ആവശ്യമായത്ര മാത്രമേ ഇവർ വിവരങ്ങൾ കൈകാര്യം ചെയ്യൂ.',
+        text: 'ഞങ്ങൾ നിങ്ങളുടെ വിവരങ്ങൾ വിൽക്കുന്നില്ല. ലോഗിനും ഡാറ്റാബേസിനും Supabase, ലൈവ് ഓഡിയോ മുറികൾക്ക് LiveKit, ആപ്പ് എത്തിക്കുന്നതിന് Cloudflare എന്നിവ ഉപയോഗിക്കുന്നു. സേവനം നൽകാൻ ആവശ്യമായത്ര മാത്രമേ ഇവർ വിവരങ്ങൾ കൈകാര്യം ചെയ്യൂ. ഓർമ്മപ്പെടുത്തലുകൾ ഓണാക്കിയാൽ, അവ എൻക്രിപ്റ്റ് ചെയ്ത് നിങ്ങളുടെ ബ്രൗസറിന്റെ പുഷ് സേവനം (Google, Apple, Microsoft, Mozilla പോലുള്ളവ) വഴി ഫോണിലെത്തും.',
       },
       {
         title: 'നിങ്ങളുടെ അവകാശങ്ങൾ',

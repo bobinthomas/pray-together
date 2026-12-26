@@ -8,6 +8,7 @@ import { LoadingSpinner } from '@/components/ui/loading'
 import { LanguageSwitch } from '@/components/LanguageSwitch'
 import { useAuth } from '@/features/auth/AuthProvider'
 import {
+  PushError,
   subscribeToPush,
   unsubscribeFromPush,
   updateNotificationPrefs,
@@ -31,10 +32,13 @@ const UI = {
     before30: '30 minutes before session',
     before10: '10 minutes before session',
     daily: 'Daily Rosary prompt (6 PM)',
-    push: 'Push notifications',
-    enabled: 'Push notifications enabled',
-    disabled: 'Push notifications disabled',
-    failed: 'Failed to update push settings',
+    push: 'Reminders on this phone',
+    pushOff: 'Turn this on to receive the reminders above.',
+    pushOn: 'Reminders arrive on the phone where you last turned this on.',
+    unsupported:
+      'This browser cannot show reminders. On an iPhone, add PrayTogether to your Home Screen and open it from there.',
+    notConfigured: 'Reminders are not available yet.',
+    denied: 'Notifications are blocked. Allow them for PrayTogether in your phone or browser settings.',
     saveFailed: 'That was not saved. Check your connection and try again.',
     garden: 'Prayer garden',
     gardenDesc: 'A rose for every Rosary and a candle for every novena day, saved privately to your account.',
@@ -56,10 +60,13 @@ const UI = {
     before30: 'സെഷന് 30 മിനിറ്റ് മുൻപ്',
     before10: 'സെഷന് 10 മിനിറ്റ് മുൻപ്',
     daily: 'ദിവസേനയുള്ള ജപമാല ഓർമ്മപ്പെടുത്തൽ (വൈകുന്നേരം 6 മണി)',
-    push: 'പുഷ് അറിയിപ്പുകൾ',
-    enabled: 'പുഷ് അറിയിപ്പുകൾ ഓണാക്കി',
-    disabled: 'പുഷ് അറിയിപ്പുകൾ ഓഫാക്കി',
-    failed: 'പുഷ് ക്രമീകരണം മാറ്റാൻ കഴിഞ്ഞില്ല',
+    push: 'ഈ ഫോണിൽ ഓർമ്മപ്പെടുത്തലുകൾ',
+    pushOff: 'മുകളിലുള്ള ഓർമ്മപ്പെടുത്തലുകൾ ലഭിക്കാൻ ഇത് ഓണാക്കുക.',
+    pushOn: 'നിങ്ങൾ അവസാനം ഇത് ഓണാക്കിയ ഫോണിലാണ് ഓർമ്മപ്പെടുത്തലുകൾ ലഭിക്കുക.',
+    unsupported:
+      'ഈ ബ്രൗസറിൽ ഓർമ്മപ്പെടുത്തലുകൾ കാണിക്കാനാവില്ല. iPhone-ൽ PrayTogether ഹോം സ്ക്രീനിലേക്ക് ചേർത്ത് അവിടെ നിന്ന് തുറക്കുക.',
+    notConfigured: 'ഓർമ്മപ്പെടുത്തലുകൾ ഇപ്പോൾ ലഭ്യമല്ല.',
+    denied: 'അറിയിപ്പുകൾ തടഞ്ഞിരിക്കുന്നു. ഫോണിന്റെയോ ബ്രൗസറിന്റെയോ ക്രമീകരണത്തിൽ PrayTogether-ന് അനുമതി നൽകുക.',
     saveFailed: 'അത് സേവ് ചെയ്യാനായില്ല. ഇന്റർനെറ്റ് ബന്ധം പരിശോധിച്ച് വീണ്ടും ശ്രമിക്കുക.',
     garden: 'പ്രാർത്ഥനാ പൂന്തോട്ടം',
     gardenDesc:
@@ -77,7 +84,8 @@ export function ProfilePage() {
   const { prefs, loading, refresh } = useNotificationPrefs()
   const [lang, setLang] = useLang()
   const t = UI[lang]
-  const [pushStatus, setPushStatus] = useState<string | null>(null)
+  const [pushError, setPushError] = useState<string | null>(null)
+  const [pushBusy, setPushBusy] = useState(false)
   const [prefFailed, setPrefFailed] = useState(false)
   const garden = useRewards()
   const [gardenBusy, setGardenBusy] = useState(false)
@@ -107,19 +115,16 @@ export function ProfilePage() {
 
   async function handlePushToggle(enabled: boolean) {
     if (!user) return
-    setPushStatus(null)
+    setPushError(null)
+    setPushBusy(true)
     try {
-      if (enabled) {
-        await subscribeToPush(user.id)
-        setPushStatus(t.enabled)
-      } else {
-        await unsubscribeFromPush(user.id)
-        setPushStatus(t.disabled)
-      }
+      if (enabled) await subscribeToPush(user.id)
+      else await unsubscribeFromPush(user.id)
       await refresh()
     } catch (err) {
-      setPushStatus(err instanceof Error ? err.message : t.failed)
+      setPushError(err instanceof PushError ? t[err.problem] : t.saveFailed)
     }
+    setPushBusy(false)
   }
 
   if (loading) {
@@ -199,15 +204,24 @@ export function ProfilePage() {
               {t.saveFailed}
             </p>
           )}
-          <div className="flex items-center justify-between border-t border-border pt-4">
+          <div className="flex items-center justify-between gap-3 border-t border-border pt-4">
             <Label htmlFor="push">{t.push}</Label>
             <Switch
               id="push"
               checked={!!prefs?.push_subscription}
+              disabled={pushBusy}
               onCheckedChange={handlePushToggle}
             />
           </div>
-          {pushStatus && <p className="text-xs text-muted-foreground">{pushStatus}</p>}
+          {pushError ? (
+            <p className="text-sm text-destructive" role="alert">
+              {pushError}
+            </p>
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              {prefs?.push_subscription ? t.pushOn : t.pushOff}
+            </p>
+          )}
         </CardContent>
       </Card>
 

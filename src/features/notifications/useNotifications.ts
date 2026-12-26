@@ -55,17 +55,29 @@ export async function updateNotificationPrefs(
   if (error) throw error
 }
 
+export type PushProblem = 'unsupported' | 'notConfigured' | 'denied'
+
+/** A reason the person can act on. The screen shows it in their language. */
+export class PushError extends Error {
+  readonly problem: PushProblem
+
+  constructor(problem: PushProblem) {
+    super(problem)
+    this.problem = problem
+  }
+}
+
 export async function subscribeToPush(userId: string) {
   if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
-    throw new Error('Push notifications are not supported on this device')
+    throw new PushError('unsupported')
   }
   if (!VAPID_PUBLIC_KEY) {
-    throw new Error('Push notifications are not configured')
+    throw new PushError('notConfigured')
   }
 
   const permission = await Notification.requestPermission()
   if (permission !== 'granted') {
-    throw new Error('Notification permission denied')
+    throw new PushError('denied')
   }
 
   const registration = await navigator.serviceWorker.ready

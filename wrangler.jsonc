@@ -1,0 +1,11 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "pray-together",
+  "compatibility_date": "2026-12-25",
+  // Only static files. The VITE_* values are built into the app, see README.md.
+  "assets": {
+    "directory": "./dist",
+    // Open the app for addresses such as /sessions/123.
+    "not_found_handling": "single-page-application"
+  }
+}

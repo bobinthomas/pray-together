@@ -11,15 +11,15 @@
 | Question | Suggestion |
 |---|---|
 | Which Cloudflare account? | Confirm before the first deploy. This computer is also used for other projects. |
-| Is there a Pages site in use now? | If so, keep it running until the new site is checked. |
+| Is there a Pages site in use now? | No. This will be the first site. |
 | Which address? | Start on the free `workers.dev` address, then add your own domain. |
 | Deploy by hand or on every push? | By hand for the first release, then automatic from `main`. |
-| What about reminders? | See "Known gap" below. Decide before inviting people. |
+| What about reminders? | Built. They need the setup in section 2. |
 
 ## 1. Prepare the project (code, no account needed)
 
-- [ ] Add Wrangler to the project: `npm install -D wrangler@4.177.0`.
-- [ ] Replace `wrangler.toml` with `wrangler.jsonc`. The Pages setting `pages_build_output_dir` must go:
+- [x] Add Wrangler to the project: `npm install -D wrangler@4.177.0`.
+- [x] Replace `wrangler.toml` with `wrangler.jsonc`. The Pages setting `pages_build_output_dir` must go:
 
   ```jsonc
   {
@@ -32,7 +32,7 @@
   }
   ```
 
-- [ ] Add `public/.assetsignore`, so stray files are not published. The current build contains 7 `._*` files from a Mac:
+- [x] Add `public/.assetsignore`, so stray files are not published. The current build contains 7 `._*` files from a Mac:
 
   ```txt
   ._*
@@ -40,19 +40,21 @@
   README.md
   ```
 
-- [ ] Add scripts: `"deploy:check": "npm run build && wrangler deploy --dry-run"` and `"deploy": "npm run build && wrangler deploy"`.
-- [ ] Make the build fail when `VITE_SUPABASE_URL` or `VITE_SUPABASE_ANON_KEY` is missing in a deploy. Without them the app builds, but has no sign-in.
-- [ ] Reload once when a page file is missing (Vite's `vite:preloadError` event). After a release, someone with the old app open can ask for a file that no longer exists, and would see "Something went wrong".
-- [ ] Privacy page: also mention the saved time and the live session of a finished prayer, in both languages.
-- [ ] README: replace the Pages instructions.
-- [ ] Run the unit tests, browser checks and `npm run deploy:check`.
+- [x] Add scripts: `"deploy:check": "npm run build && wrangler deploy --dry-run"` and `"deploy": "node scripts/check-release.mjs && npm test && npm run build && wrangler deploy"`.
+- [x] Stop a deploy when one of the four `VITE_` values is missing, or is a secret key. Without them the app builds, but has no sign-in.
+- [x] Reload once when a page file is missing (Vite's `vite:preloadError` event). After a release, someone with the old app open can ask for a file that no longer exists, and would see "Something went wrong".
+- [x] Privacy page: also mention the saved time and the live session of a finished prayer, in both languages.
+- [x] README: replace the Pages instructions.
+- [x] Run the unit tests, browser checks and `npm run deploy:check`.
+- [ ] **Before anyone is invited:** fix the group permissions, see "Must fix" below.
 
 ## 2. Prepare Supabase (live database, owner)
 
-- [ ] Back up the database.
-- [ ] Run `002_security_fixes.sql` if it was never run, then `004_prayer_log.sql`. Do this **before** the app is released.
+- [ ] Create a Supabase project.
+- [ ] Run the files in `supabase/migrations` in order: 001, 002, 004, 005 (there is no 003). Do this **before** the app is released.
 - [ ] With two real accounts, confirm that neither can read the other's `prayer_log`.
 - [ ] Deploy the Edge Function `livekit-token` and set its secrets `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET`.
+- [ ] Set up reminders as described in `README.md`: keys, function secrets, `send-reminders` and the job that calls it every minute.
 - [ ] In Authentication settings, set the Site URL to the new address and add it to the redirect URLs. Otherwise Google sign-in and confirmation emails lead to the old address.
 
 ## 3. First deploy (needs the owner's go-ahead)
@@ -70,15 +72,15 @@
 - [ ] "Read to me" and Listen, in English and Malayalam, on Android and iPhone.
 - [ ] Two phones in one live room: sound, shared beads, and a rose for both.
 - [ ] Install to the home screen, then open it without a connection.
+- [ ] Turn on reminders, plan a session 31 minutes ahead and receive the reminder with the app closed. On an iPhone the app must be installed to the home screen first.
 - [ ] A Profile switch keeps its value after a reload.
 - [ ] A fluent Malayalam speaker reads the new text.
 
 ## 5. Move to your own domain
 
-- [ ] Add the domain as a [custom domain](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/) of the Worker. If the Pages site uses that domain, remove it there first.
+- [ ] Add the domain as a [custom domain](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/) of the Worker.
 - [ ] Update the Supabase Site URL and redirect URLs again.
 - [ ] People who installed the app from another address must install it and sign in again. Prayers still waiting on a phone to be sent stay with the old address, so ask people to open the old app online once before the move.
-- [ ] Keep the Pages site for two weeks, then retire it.
 
 ## 6. Automatic deploys (later)
 
@@ -90,10 +92,18 @@
 
 - App: `npx wrangler rollback` returns to the previous version. The database is not rolled back.
 - Migration 004 only adds a table and one column, so the older app keeps working with it.
-- Before the domain is moved, the old site is still there.
 
-## Known gap: reminders are never sent
+## Must fix before launch: group permissions
 
-`send-reminders` only writes a line to its log. It does not contact a push service, so nobody receives the 30-minute, 10-minute or daily reminders offered in Profile. Either build real sending first, or hide those switches for the first release. Hiding them is quick and honest; sending needs its own small design.
+A test against the real migrations showed that any signed-in person can read every invite, and can add themselves to any group, even a private one, as its admin. The app does not offer this, but someone who calls the database directly can do it. To fix:
 
-Calendar sync is also a placeholder. Guided audio files, when you have them, belong in Supabase Storage: Workers does not serve parts of a file, which Safari may need for playback.
+- Joining directly: only public groups, only as `member`. The person who created a group can add themselves as `admin`.
+- Joining by invite: through a database function that checks the link.
+- Invites: readable only by the leaders of the group.
+
+## Known limits
+
+- A repeating schedule creates only its first 8 sessions. After those there are no sessions and no reminders until a new schedule is made.
+- Reminders go to one phone per account, the last one where they were turned on.
+- Calendar sync is a placeholder.
+- Guided audio files, when you have them, belong in Supabase Storage: Workers does not serve parts of a file, which Safari may need for playback.

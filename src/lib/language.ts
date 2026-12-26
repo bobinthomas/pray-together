@@ -12,9 +12,15 @@ function readLang(): RosaryLang {
   }
 }
 
-/** Tell the browser and screen readers which language the page uses. */
+/** Tell the browser, screen readers and the reminders (public/push-sw.js) which language to use. */
 function applyDocumentLang(lang: RosaryLang) {
   if (typeof document !== 'undefined') document.documentElement.lang = lang
+  if (typeof caches === 'undefined') return
+  caches
+    .open('app-settings')
+    .then((cache) => cache.put('/app-lang', new Response(lang)))
+    // Reminders are then shown in English.
+    .catch(() => {})
 }
 
 let currentLang: RosaryLang = readLang()

@@ -7,7 +7,7 @@ A mobile-first PWA for communal Rosary prayer — connect with groups, schedule 
 - **Frontend:** Vite + React 19 + TypeScript + Tailwind CSS
 - **Backend:** Supabase (Auth, Postgres, Realtime, Storage, Edge Functions)
 - **Live audio:** LiveKit Cloud
-- **Hosting:** Cloudflare Pages
+- **Hosting:** Cloudflare Workers (static assets)
 
 ## Getting started
 
@@ -38,7 +38,7 @@ supabase functions deploy calendar-sync
 supabase functions deploy send-reminders
 ```
 
-5. Schedule `send-reminders` via Supabase cron (every 1 minute) or external cron
+5. Set up reminders, see [Reminders](#reminders)
 
 ### 4. Run locally
 
@@ -55,18 +55,40 @@ npm run build
 npm run preview
 ```
 
-## Deploy to Cloudflare Pages
+## Reminders
 
-```bash
-npm run build
-npx wrangler pages deploy dist
+A job in the database calls the `send-reminders` function every minute. The function sends the reminders that are due to people's phones.
+
+1. Create a key pair with `npx web-push generate-vapid-keys`. The public key is also `VITE_VAPID_PUBLIC_KEY` in the app. Keep the pair: with a new one, everyone has to turn reminders on again.
+2. Set these Edge Function secrets in the Supabase dashboard: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` (`mailto:` and an address where push services can reach you) and `CRON_SECRET` (a long random text).
+3. Enable the extensions `pg_cron` and `pg_net`, then run this in the SQL editor with your own values:
+
+```sql
+select vault.create_secret('https://YOUR-PROJECT.supabase.co', 'project_url');
+select vault.create_secret('THE SAME TEXT AS CRON_SECRET', 'cron_secret');
+
+select cron.schedule('send-reminders', '* * * * *', $$
+  select net.http_post(
+    url := (select decrypted_secret from vault.decrypted_secrets where name = 'project_url')
+      || '/functions/v1/send-reminders',
+    headers := jsonb_build_object(
+      'Content-Type', 'application/json',
+      'x-cron-secret', (select decrypted_secret from vault.decrypted_secrets where name = 'cron_secret')
+    ),
+    body := '{}'::jsonb,
+    timeout_milliseconds := 30000
+  );
+$$);
 ```
 
-Set environment variables in Cloudflare Pages dashboard:
-- `VITE_SUPABASE_URL`
-- `VITE_SUPABASE_ANON_KEY`
-- `VITE_LIVEKIT_URL`
-- `VITE_VAPID_PUBLIC_KEY`
+## Deploy to Cloudflare Workers
+
+The settings are in `wrangler.jsonc`. The `VITE_*` values from `.env.local` are built into the app, so set them before you build. Everyone can read them: never use a secret or service role key.
+
+```bash
+npm run deploy:check   # build and check, uploads nothing
+npm run deploy         # test, build and publish
+```
 
 ## Environment variables
 
@@ -79,7 +101,7 @@ Set environment variables in Cloudflare Pages dashboard:
 
 Edge Function secrets (set in Supabase dashboard):
 - `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`
-- `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`
+- `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, `CRON_SECRET`
 - `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` (optional, for calendar sync)
 
 ## Features

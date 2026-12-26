@@ -23,3 +23,7 @@ enabled = true
 
 [realtime]
 enabled = true
+
+# Called by the scheduled job, which sends its own secret (CRON_SECRET).
+[functions.send-reminders]
+verify_jwt = false

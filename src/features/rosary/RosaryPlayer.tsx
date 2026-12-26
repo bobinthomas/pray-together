@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { ChevronLeft, ChevronRight, Pause, Play, RotateCcw, Square, Volume2 } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Pause, Play, RotateCcw } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -11,11 +11,10 @@ import { LanguageSwitch } from '@/components/LanguageSwitch'
 import { ROSARY_MYSTERIES, type MysterySet } from '@/lib/constants'
 import { cn } from '@/lib/utils'
 import { playChime, unlockAudio, vibrate } from '@/lib/audio'
+import { useReadAloud } from '@/lib/readAloud'
 import {
   CHILD_NOTES,
-  alignSpokenWords,
   buildRosarySteps,
-  tokenizePrayerText,
   type RosaryLang,
   type RosaryStep,
 } from '@/features/rosary/rosary'
@@ -24,7 +23,9 @@ import { VoiceStatus } from '@/features/rosary/VoiceStatus'
 import { ModePicker } from '@/features/rosary/ModePicker'
 import { readPrayerMode, savePrayerMode, type PrayerMode } from '@/features/rosary/mode'
 import { readLargeText, saveLargeText } from '@/features/prayers/largeText'
+import { ListenButton } from '@/features/prayers/ListenButton'
 import { PlayerShell } from '@/features/prayers/PlayerShell'
+import { PrayerText } from '@/features/prayers/PrayerText'
 import { localDate } from '@/features/novena/progress'
 import { prayedLongEnough, rosaryEntry } from '@/features/rewards/log'
 import { RewardLine } from '@/features/rewards/RewardLine'
@@ -62,8 +63,6 @@ const UI = {
     restartDesc: 'You will lose your place in this Rosary.',
     keepPraying: 'Keep praying',
     largeText: 'Large text',
-    listen: 'Listen',
-    stopListening: 'Stop',
     privacy:
       "Voice uses your browser's speech service. The app does not record or store your audio.",
     privacyOnDevice: 'Voice is recognized on this device. The app does not record or store your audio.',
@@ -103,8 +102,6 @@ const UI = {
     restartDesc: 'ഈ ജപമാലയിൽ നിങ്ങൾ എത്തിയ സ്ഥാനം നഷ്ടപ്പെടും.',
     keepPraying: 'പ്രാർത്ഥന തുടരുക',
     largeText: 'വലിയ അക്ഷരങ്ങൾ',
-    listen: 'കേൾക്കുക',
-    stopListening: 'നിർത്തുക',
     privacy:
       'ശബ്ദം ബ്രൗസറിന്റെ സ്പീച്ച് സേവനം ഉപയോഗിക്കുന്നു. ഈ ആപ്പ് നിങ്ങളുടെ ഓഡിയോ റെക്കോർഡ് ചെയ്യുന്നില്ല, സൂക്ഷിക്കുന്നില്ല.',
     privacyOnDevice:
@@ -213,7 +210,6 @@ export function RosaryPlayer({
   const [attempt, setAttempt] = useState(0)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [confirmRestart, setConfirmRestart] = useState(false)
-  const [speaking, setSpeaking] = useState(false)
   const [largeText, setLargeText] = useState(readLargeText)
   const [decadeIntentions, setDecadeIntentions] = useState<Record<number, string>>({})
 
@@ -222,7 +218,8 @@ export function RosaryPlayer({
   const mysteries = ROSARY_MYSTERIES[mysterySet]
   const mysteryTitle = lang === 'ml' ? mysteries.titleMl : mysteries.title
   const speechLang = lang === 'ml' ? 'ml-IN' : 'en-IN'
-  const ttsSupported = typeof window !== 'undefined' && 'speechSynthesis' in window
+  const reader = useReadAloud(speechLang)
+  const { speaking, stop: stopSpeaking } = reader
   const childNote =
     kidsMode && step.mysteryIndex !== null ? CHILD_NOTES[lang][mysterySet][step.mysteryIndex] : null
 
@@ -242,11 +239,6 @@ export function RosaryPlayer({
   })
   const { supported, heard } = speech
 
-  const prayerTokens = useMemo(
-    () => (step.prayer ? tokenizePrayerText(step.prayer.text) : []),
-    [step.prayer],
-  )
-  const spokenWords = useMemo(() => alignSpokenWords(prayerTokens, heard), [prayerTokens, heard])
 
   useWakeLock()
 
@@ -256,13 +248,6 @@ export function RosaryPlayer({
     if (completed || index === 0) clearProgress()
     else saveProgress({ mysterySet, index, run })
   }, [readOnly, persist, completed, index, mysterySet, run])
-
-  // Stop reading aloud when the player closes.
-  useEffect(() => {
-    return () => {
-      if ('speechSynthesis' in window) window.speechSynthesis.cancel()
-    }
-  }, [])
 
   // Timed mode: move on after a set time and play a soft chime.
   useEffect(() => {
@@ -304,11 +289,6 @@ export function RosaryPlayer({
     }
   }
 
-  function stopSpeaking() {
-    setSpeaking(false)
-    if ('speechSynthesis' in window) window.speechSynthesis.cancel()
-  }
-
   function restart() {
     setLocalIndex(0)
     setCompleted(false)
@@ -333,24 +313,6 @@ export function RosaryPlayer({
     const next = !largeText
     setLargeText(next)
     saveLargeText(next)
-  }
-
-  function toggleListen() {
-    if (!ttsSupported) return
-    const synth = window.speechSynthesis
-    if (speaking) {
-      synth.cancel()
-      setSpeaking(false)
-      return
-    }
-    synth.cancel()
-    const text = step.prayer ? step.prayer.text : `${step.title}. ${t.mysteryBody}`
-    const utterance = new SpeechSynthesisUtterance(text)
-    utterance.lang = speechLang
-    utterance.onend = () => setSpeaking(false)
-    utterance.onerror = () => setSpeaking(false)
-    synth.speak(utterance)
-    setSpeaking(true)
   }
 
   if (completed) {
@@ -537,41 +499,21 @@ export function RosaryPlayer({
                   <span className="font-medium text-foreground">{t.intention}</span> {intention}
                 </p>
               )}
-              <p
-                className={cn(
-                  largeText ? 'text-2xl' : kidsMode ? 'text-xl' : 'text-lg',
-                  'break-words leading-relaxed',
-                )}
-              >
-                {prayerTokens.map((token, i) =>
-                  token.wordIndex === null ? (
-                    token.text
-                  ) : (
-                    <span
-                      key={i}
-                      className={cn(
-                        'rounded-sm transition-colors duration-150',
-                        spokenWords.has(token.wordIndex) &&
-                          'bg-accent/30 font-medium text-primary',
-                        !spokenWords.has(token.wordIndex) && voiceMode && supported && 'text-muted-foreground',
-                      )}
-                    >
-                      {token.text}
-                    </span>
-                  ),
-                )}
-              </p>
-              {!readOnly && ttsSupported && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  aria-pressed={speaking}
-                  onClick={toggleListen}
-                >
-                  {speaking ? <Square className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
-                  {speaking ? t.stopListening : t.listen}
-                </Button>
+              <PrayerText
+                text={step.prayer.text}
+                className={largeText ? 'text-2xl' : kidsMode ? 'text-xl' : 'text-lg'}
+                heard={heard}
+                followsVoice={voiceMode && supported}
+                reading={speaking}
+                charIndex={reader.charIndex}
+              />
+              {!readOnly && reader.supported && (
+                <ListenButton
+                  lang={lang}
+                  speaking={speaking}
+                  noVoice={reader.noVoice}
+                  onClick={() => reader.toggle(step.prayer?.text ?? '')}
+                />
               )}
             </>
           ) : (

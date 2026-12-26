@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react'
-import { Check, RotateCcw, Square, Volume2 } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { Check, RotateCcw } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -9,18 +9,20 @@ import { Sheet } from '@/components/ui/dialog'
 import { LanguageSwitch } from '@/components/LanguageSwitch'
 import { cn } from '@/lib/utils'
 import { useLang } from '@/lib/language'
+import { useReadAloud } from '@/lib/readAloud'
 import { vibrate } from '@/lib/audio'
 import { NOVENA_DAYS, type NovenaContent } from '@/features/prayers/catalog'
 import { novenaEntry } from '@/features/rewards/log'
 import { RewardLine } from '@/features/rewards/RewardLine'
 import { useRewards, type Recorded } from '@/features/rewards/RewardsProvider'
-import { alignSpokenWords, tokenizePrayerText } from '@/features/rosary/rosary'
 import { useSpeechAdvance } from '@/features/rosary/useSpeechAdvance'
 import { VoiceStatus } from '@/features/rosary/VoiceStatus'
 import { ModePicker } from '@/features/rosary/ModePicker'
 import { readPrayerMode, savePrayerMode, type PrayerMode } from '@/features/rosary/mode'
 import { readLargeText, saveLargeText } from '@/features/prayers/largeText'
+import { ListenButton } from '@/features/prayers/ListenButton'
 import { PlayerShell } from '@/features/prayers/PlayerShell'
+import { PrayerText } from '@/features/prayers/PrayerText'
 import {
   clearNovena,
   finishDay,
@@ -44,8 +46,6 @@ const UI = {
     largeText: 'Large text',
     language: 'Language',
     done: 'Done',
-    listen: 'Listen',
-    stopListening: 'Stop',
     privacy:
       "Voice uses your browser's speech service. The app does not record or store your audio.",
     privacyOnDevice: 'Voice is recognized on this device. The app does not record or store your audio.',
@@ -67,8 +67,6 @@ const UI = {
     largeText: 'വലിയ അക്ഷരങ്ങൾ',
     language: 'ഭാഷ',
     done: 'ശരി',
-    listen: 'കേൾക്കുക',
-    stopListening: 'നിർത്തുക',
     privacy:
       'ശബ്ദം ബ്രൗസറിന്റെ സ്പീച്ച് സേവനം ഉപയോഗിക്കുന്നു. ഈ ആപ്പ് നിങ്ങളുടെ ഓഡിയോ റെക്കോർഡ് ചെയ്യുന്നില്ല, സൂക്ഷിക്കുന്നില്ല.',
     privacyOnDevice:
@@ -94,16 +92,15 @@ export function NovenaPlayer({ novena, onExit }: { novena: NovenaContent; onExit
   const [largeText, setLargeText] = useState(readLargeText)
   const day = progress.day
   const voiceMode = mode === 'voice'
-  const [speaking, setSpeaking] = useState(false)
 
   const prayerText = novena.prayer[lang]
-  const prayerTokens = useMemo(() => tokenizePrayerText(prayerText), [prayerText])
   const anchors = useMemo(() => {
     const words = prayerText.split(/\s+/).filter(Boolean)
     return [words.slice(-5).join(' ')]
   }, [prayerText])
   const speechLang = lang === 'ml' ? 'ml-IN' : 'en-IN'
-  const ttsSupported = typeof window !== 'undefined' && 'speechSynthesis' in window
+  const reader = useReadAloud(speechLang)
+  const { speaking, stop: stopSpeaking } = reader
 
   const speech = useSpeechAdvance({
     enabled: voiceMode && !completed && !resting && !speaking && !settingsOpen,
@@ -115,18 +112,6 @@ export function NovenaPlayer({ novena, onExit }: { novena: NovenaContent; onExit
     attempt,
   })
   const { supported, heard } = speech
-  const spokenWords = useMemo(() => alignSpokenWords(prayerTokens, heard), [prayerTokens, heard])
-
-  useEffect(() => {
-    return () => {
-      if ('speechSynthesis' in window) window.speechSynthesis.cancel()
-    }
-  }, [])
-
-  function stopSpeaking() {
-    setSpeaking(false)
-    if ('speechSynthesis' in window) window.speechSynthesis.cancel()
-  }
 
   function completeDay() {
     stopSpeaking()
@@ -157,22 +142,6 @@ export function NovenaPlayer({ novena, onExit }: { novena: NovenaContent; onExit
     setMode(next)
     savePrayerMode(next)
     stopSpeaking()
-  }
-
-  function toggleListen() {
-    if (!ttsSupported) return
-    const synth = window.speechSynthesis
-    if (speaking) {
-      stopSpeaking()
-      return
-    }
-    synth.cancel()
-    const utterance = new SpeechSynthesisUtterance(prayerText)
-    utterance.lang = speechLang
-    utterance.onend = () => setSpeaking(false)
-    utterance.onerror = () => setSpeaking(false)
-    synth.speak(utterance)
-    setSpeaking(true)
   }
 
   if (completed) {
@@ -283,29 +252,21 @@ export function NovenaPlayer({ novena, onExit }: { novena: NovenaContent; onExit
 
       <Card>
         <CardContent className="space-y-3 p-5">
-          <p className={cn(largeText ? 'text-2xl' : 'text-lg', 'break-words leading-relaxed')}>
-            {prayerTokens.map((token, i) =>
-              token.wordIndex === null ? (
-                token.text
-              ) : (
-                <span
-                  key={i}
-                  className={cn(
-                    'rounded-sm transition-colors duration-150',
-                    spokenWords.has(token.wordIndex) && 'bg-accent/30 font-medium text-primary',
-                    !spokenWords.has(token.wordIndex) && voiceMode && supported && 'text-muted-foreground',
-                  )}
-                >
-                  {token.text}
-                </span>
-              ),
-            )}
-          </p>
-          {ttsSupported && (
-            <Button type="button" variant="ghost" size="sm" aria-pressed={speaking} onClick={toggleListen}>
-              {speaking ? <Square className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
-              {speaking ? t.stopListening : t.listen}
-            </Button>
+          <PrayerText
+            text={prayerText}
+            className={largeText ? 'text-2xl' : 'text-lg'}
+            heard={heard}
+            followsVoice={voiceMode && supported}
+            reading={speaking}
+            charIndex={reader.charIndex}
+          />
+          {reader.supported && (
+            <ListenButton
+              lang={lang}
+              speaking={speaking}
+              noVoice={reader.noVoice}
+              onClick={() => reader.toggle(prayerText)}
+            />
           )}
         </CardContent>
       </Card>

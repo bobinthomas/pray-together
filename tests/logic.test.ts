@@ -19,6 +19,8 @@ const { readPrayerMode, savePrayerMode } = await import('../src/features/rosary/
 
 beforeEach(() => store.clear())
 
+const { hasVoice, wordAt } = await import('../src/lib/readAloud.ts')
+
 test('return path survives until cleared', () => {
   saveReturnTo('/join/abc')
   assert.equal(readReturnTo(), '/join/abc')
@@ -83,4 +85,27 @@ test('prayer mode is unset until chosen, then remembered', () => {
   assert.equal(readPrayerMode(), 'timed')
   store.set('prayer-mode', 'nonsense')
   assert.equal(readPrayerMode(), null)
+})
+
+test('a voice counts only when it speaks the language', () => {
+  const chrome = [{ lang: 'en-US' }, { lang: 'hi-IN' }]
+  assert.equal(hasVoice(chrome, 'en-IN'), true)
+  assert.equal(hasVoice(chrome, 'ml-IN'), false)
+  assert.equal(hasVoice([{ lang: 'ml_IN' }], 'ml-IN'), true) // Android spelling
+  assert.equal(hasVoice([], 'ml-IN'), true) // The list is not loaded yet, so try.
+})
+
+test('the word being read is found by its place in the text', () => {
+  const words = ['Hail', 'Mary,', 'full', 'of', 'grace.']
+  const tokens = 'Hail Mary, — full  of grace.'
+    .split(/(\s+)/)
+    .map((text) => ({ text, wordIndex: words.includes(text) ? words.indexOf(text) : null }))
+  assert.equal(wordAt(tokens, null), null)
+  assert.equal(wordAt(tokens, 0), 0)
+  assert.equal(wordAt(tokens, 5), 1)
+  assert.equal(wordAt(tokens, 9), 1) // the comma
+  assert.equal(wordAt(tokens, 11), 1) // the dash keeps the word before it
+  assert.equal(wordAt(tokens, 13), 2)
+  assert.equal(wordAt(tokens, 19), 3)
+  assert.equal(wordAt(tokens, 22), 4)
 })

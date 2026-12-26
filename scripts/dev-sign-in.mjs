@@ -5,9 +5,11 @@
  */
 import { execFile } from 'node:child_process'
 import { createHash, randomBytes } from 'node:crypto'
+import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 
 const run = promisify(execFile)
+const project = fileURLToPath(new URL('..', import.meta.url))
 const sha256 = (text) => createHash('sha256').update(text).digest('base64url')
 
 async function signIn(name) {
@@ -17,7 +19,8 @@ async function signIn(name) {
     insert or ignore into users (id, google_id, email, display_name, created_at)
       values ('${id}', '${id}', '${id}@example.com', '${name}', '${new Date().toISOString()}');
     insert into logins (token_hash, user_id, expires_at) values ('${sha256(token)}', '${id}', '2099-01-01T00:00:00.000Z');`
-  await run(process.execPath, ['node_modules/wrangler/bin/wrangler.js', 'd1', 'execute', 'DB', '--local', '--command', sql])
+  const wrangler = ['node_modules/wrangler/bin/wrangler.js', 'd1', 'execute', 'DB', '--local', '--command', sql]
+  await run(process.execPath, wrangler, { cwd: project })
   return token
 }
 
@@ -35,7 +38,7 @@ export function devSignIn() {
           response.end()
         } catch (error) {
           console.error(error)
-          response.writeHead(500, { 'Content-Type': 'text/plain' }).end('Run "npm run dev:api" first.')
+          response.writeHead(500, { 'Content-Type': 'text/plain' }).end(`Is "npm run dev:api" running?\n\n${error.stdout ?? ''}\n${error.stderr ?? ''}\n${error}`)
         }
       })
     },

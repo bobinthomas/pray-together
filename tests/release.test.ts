@@ -3,25 +3,16 @@ import { test } from 'node:test'
 // @ts-expect-error A plain script without types.
 import { releaseProblems } from '../scripts/check-release.mjs'
 
-const jwt = (role: string) => `x.${Buffer.from(JSON.stringify({ role })).toString('base64url')}.x`
-const good = {
-  VITE_SUPABASE_URL: 'https://abc.supabase.co',
-  VITE_SUPABASE_ANON_KEY: jwt('anon'),
-  VITE_LIVEKIT_URL: 'wss://abc.livekit.cloud',
-  VITE_VAPID_PUBLIC_KEY: 'BPk',
-}
+const keys = ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'VAPID_PUBLIC_KEY', 'VAPID_PRIVATE_KEY', 'VAPID_SUBJECT']
+const sound = ['REALTIME_ACCOUNT_ID', 'REALTIME_APP_ID', 'REALTIME_PRESET', 'REALTIME_API_TOKEN']
 
-test('a complete set of public values can be released', () => {
-  assert.deepEqual(releaseProblems(good), [])
-  assert.deepEqual(releaseProblems({ ...good, VITE_SUPABASE_ANON_KEY: 'sb_publishable_x' }), [])
+test('a complete setup can be released, with or without sound', () => {
+  assert.deepEqual(releaseProblems('id', keys), [])
+  assert.deepEqual(releaseProblems('id', [...keys, ...sound]), [])
 })
 
-test('missing or example values stop the release', () => {
-  assert.equal(releaseProblems({}).length, 4)
-  assert.equal(releaseProblems({ ...good, VITE_SUPABASE_URL: 'https://your-project.supabase.co' }).length, 1)
-})
-
-test('a secret key stops the release', () => {
-  assert.match(releaseProblems({ ...good, VITE_SUPABASE_ANON_KEY: jwt('service_role') })[0], /secret key/)
-  assert.match(releaseProblems({ ...good, VITE_SUPABASE_ANON_KEY: 'sb_secret_x' })[0], /secret key/)
+test('missing settings stop the release', () => {
+  assert.equal(releaseProblems(undefined, []).length, 6)
+  assert.deepEqual(releaseProblems('id', keys.slice(1)), ['GOOGLE_CLIENT_ID is not set.'])
+  assert.deepEqual(releaseProblems('id', [...keys, ...sound.slice(1)]), ['REALTIME_ACCOUNT_ID is not set.'])
 })

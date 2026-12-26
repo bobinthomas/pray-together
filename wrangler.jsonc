@@ -1,11 +1,22 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "pray-together",
-  "compatibility_date": "2026-12-25",
-  // Only static files. The VITE_* values are built into the app, see README.md.
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-12-17",
   "assets": {
     "directory": "./dist",
     // Open the app for addresses such as /sessions/123.
-    "not_found_handling": "single-page-application"
-  }
+    "not_found_handling": "single-page-application",
+    // Without this, Google's answer would open the app instead of signing in.
+    "run_worker_first": ["/api/*"]
+  },
+  "d1_databases": [
+    // The id is added by the first deploy, see README.md.
+    { "binding": "DB", "database_name": "pray-together", "migrations_dir": "migrations" }
+  ],
+  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "LiveRoom" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["LiveRoom"] }],
+  // Reminders, and new sessions for repeating schedules.
+  "triggers": { "crons": ["* * * * *"] },
+  "observability": { "enabled": true }
 }

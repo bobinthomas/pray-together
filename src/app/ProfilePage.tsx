@@ -13,6 +13,8 @@ import {
   updateNotificationPrefs,
   useNotificationPrefs,
 } from '@/features/notifications/useNotifications'
+import { DeleteHistory } from '@/features/rewards/DeleteHistory'
+import { useRewards } from '@/features/rewards/RewardsProvider'
 import { useLang } from '@/lib/language'
 import { useState } from 'react'
 
@@ -33,6 +35,12 @@ const UI = {
     enabled: 'Push notifications enabled',
     disabled: 'Push notifications disabled',
     failed: 'Failed to update push settings',
+    saveFailed: 'That was not saved. Check your connection and try again.',
+    garden: 'Prayer garden',
+    gardenDesc: 'A rose for every Rosary and a candle for every novena day, saved privately to your account.',
+    gardenSwitch: 'Save my prayers',
+    gardenOff: 'New prayers are not saved. Earlier ones stay until you delete them.',
+    gardenLink: 'See my garden',
     privacy: 'Privacy Policy',
     signOut: 'Sign out',
   },
@@ -52,6 +60,13 @@ const UI = {
     enabled: 'പുഷ് അറിയിപ്പുകൾ ഓണാക്കി',
     disabled: 'പുഷ് അറിയിപ്പുകൾ ഓഫാക്കി',
     failed: 'പുഷ് ക്രമീകരണം മാറ്റാൻ കഴിഞ്ഞില്ല',
+    saveFailed: 'അത് സേവ് ചെയ്യാനായില്ല. ഇന്റർനെറ്റ് ബന്ധം പരിശോധിച്ച് വീണ്ടും ശ്രമിക്കുക.',
+    garden: 'പ്രാർത്ഥനാ പൂന്തോട്ടം',
+    gardenDesc:
+      'ഓരോ ജപമാലയ്ക്കും ഒരു റോസാപ്പൂ, ഓരോ നൊവേന ദിവസത്തിനും ഒരു തിരി. നിങ്ങളുടെ അക്കൗണ്ടിൽ സ്വകാര്യമായി സൂക്ഷിക്കുന്നു.',
+    gardenSwitch: 'എന്റെ പ്രാർത്ഥനകൾ സൂക്ഷിക്കുക',
+    gardenOff: 'പുതിയ പ്രാർത്ഥനകൾ സൂക്ഷിക്കുന്നില്ല. മുൻപുള്ളവ നിങ്ങൾ നീക്കം ചെയ്യുന്നതുവരെ നിലനിൽക്കും.',
+    gardenLink: 'എന്റെ പൂന്തോട്ടം കാണുക',
     privacy: 'സ്വകാര്യതാ നയം',
     signOut: 'സൈൻ ഔട്ട്',
   },
@@ -63,11 +78,31 @@ export function ProfilePage() {
   const [lang, setLang] = useLang()
   const t = UI[lang]
   const [pushStatus, setPushStatus] = useState<string | null>(null)
+  const [prefFailed, setPrefFailed] = useState(false)
+  const garden = useRewards()
+  const [gardenBusy, setGardenBusy] = useState(false)
+  const [gardenFailed, setGardenFailed] = useState(false)
 
   async function togglePref(key: 'reminder_30' | 'reminder_10' | 'daily_prompt', value: boolean) {
     if (!user) return
-    await updateNotificationPrefs(user.id, { [key]: value })
-    await refresh()
+    setPrefFailed(false)
+    try {
+      await updateNotificationPrefs(user.id, { [key]: value })
+      await refresh()
+    } catch {
+      setPrefFailed(true)
+    }
+  }
+
+  async function toggleGarden(value: boolean) {
+    setGardenBusy(true)
+    setGardenFailed(false)
+    try {
+      await garden.setEnabled(value)
+    } catch {
+      setGardenFailed(true)
+    }
+    setGardenBusy(false)
   }
 
   async function handlePushToggle(enabled: boolean) {
@@ -159,6 +194,11 @@ export function ProfilePage() {
               onCheckedChange={(v) => togglePref('daily_prompt', v)}
             />
           </div>
+          {prefFailed && (
+            <p className="text-sm text-destructive" role="alert">
+              {t.saveFailed}
+            </p>
+          )}
           <div className="flex items-center justify-between border-t border-border pt-4">
             <Label htmlFor="push">{t.push}</Label>
             <Switch
@@ -170,6 +210,39 @@ export function ProfilePage() {
           {pushStatus && <p className="text-xs text-muted-foreground">{pushStatus}</p>}
         </CardContent>
       </Card>
+
+      {garden.available && (
+        <Card className="mb-6">
+          <CardHeader>
+            <CardTitle className="text-base">{t.garden}</CardTitle>
+            <CardDescription>{t.gardenDesc}</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="flex items-center justify-between gap-3">
+              <Label htmlFor="garden">{t.gardenSwitch}</Label>
+              <Switch
+                id="garden"
+                checked={garden.enabled}
+                disabled={gardenBusy}
+                onCheckedChange={(v) => void toggleGarden(v)}
+              />
+            </div>
+            {gardenFailed && (
+              <p className="text-sm text-destructive" role="alert">
+                {t.saveFailed}
+              </p>
+            )}
+            {garden.enabled ? (
+              <Button asChild variant="outline" className="w-full">
+                <Link to="/garden">{t.gardenLink}</Link>
+              </Button>
+            ) : (
+              <p className="text-sm text-muted-foreground">{t.gardenOff}</p>
+            )}
+            <DeleteHistory />
+          </CardContent>
+        </Card>
+      )}
 
       <div className="space-y-3">
         <Button asChild variant="outline" className="w-full">

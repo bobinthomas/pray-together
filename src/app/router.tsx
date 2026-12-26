@@ -20,6 +20,7 @@ const SessionPage = lazy(() => import('@/app/SessionPage').then((m) => ({ defaul
 const IntentionsPage = lazy(() => import('@/app/IntentionsPage').then((m) => ({ default: m.IntentionsPage })))
 const JoinPage = lazy(() => import('@/app/JoinPage').then((m) => ({ default: m.JoinPage })))
 const ProfilePage = lazy(() => import('@/app/ProfilePage').then((m) => ({ default: m.ProfilePage })))
+const GardenPage = lazy(() => import('@/app/GardenPage').then((m) => ({ default: m.GardenPage })))
 const PrivacyPage = lazy(() => import('@/app/PrivacyPage').then((m) => ({ default: m.PrivacyPage })))
 
 function PageLoader() {
@@ -65,6 +66,7 @@ export function AppRouter() {
                 <Route path="schedule" element={<SchedulePage />} />
                 <Route path="sessions/:id" element={<SessionPage />} />
                 <Route path="profile" element={<ProfilePage />} />
+                <Route path="garden" element={<GardenPage />} />
                 <Route path="privacy" element={<PrivacyPage />} />
               </Route>
               <Route path="*" element={<Navigate to="/" replace />} />

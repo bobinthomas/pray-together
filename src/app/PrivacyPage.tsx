@@ -10,7 +10,7 @@ interface PolicySection {
 const POLICY: Record<'en' | 'ml', { title: string; updated: string; sections: PolicySection[] }> = {
   en: {
     title: 'Privacy Policy',
-    updated: 'Last updated: June 2026',
+    updated: 'Last updated: December 2026',
     sections: [
       {
         title: 'Overview',
@@ -22,6 +22,7 @@ const POLICY: Record<'en' | 'ml', { title: string; updated: string; sections: Po
           'Account information: email, phone (optional), display name, parish (optional)',
           'Group membership and prayer session participation',
           'Prayer intentions (anonymous intentions do not reveal your identity to other members)',
+          'Prayers you finish (which Rosary or novena day) and the date, while your prayer garden is on',
           'Notification preferences and push subscription tokens',
         ],
       },
@@ -30,6 +31,7 @@ const POLICY: Record<'en' | 'ml', { title: string; updated: string; sections: Po
         items: [
           'To connect you with prayer groups and sessions',
           'To send session reminders and daily Rosary prompts you opt into',
+          'To show you your own prayer garden. Other members cannot see it',
           'To maintain community safety through reporting and moderation',
         ],
       },
@@ -39,14 +41,14 @@ const POLICY: Record<'en' | 'ml', { title: string; updated: string; sections: Po
       },
       {
         title: 'Your rights',
-        text: 'You may request access, correction, or deletion of your account data by contacting us. You can delete prayer intentions you posted and leave groups at any time.',
+        text: 'You may request access, correction, or deletion of your account data by contacting us. You can delete prayer intentions you posted and leave groups at any time. You can turn off your prayer garden and delete your prayer history in Profile.',
       },
       { title: 'Contact', text: 'For privacy inquiries: privacy@praytogether.app' },
     ],
   },
   ml: {
     title: 'സ്വകാര്യതാ നയം',
-    updated: 'അവസാനം പുതുക്കിയത്: ജൂൺ 2026',
+    updated: 'അവസാനം പുതുക്കിയത്: ഡിസംബർ 2026',
     sections: [
       {
         title: 'ചുരുക്കം',
@@ -58,6 +60,7 @@ const POLICY: Record<'en' | 'ml', { title: string; updated: string; sections: Po
           'അക്കൗണ്ട് വിവരങ്ങൾ: ഇമെയിൽ, ഫോൺ (നിർബന്ധമില്ല), പ്രദർശിപ്പിക്കുന്ന പേര്, പള്ളി (നിർബന്ധമില്ല)',
           'ഗ്രൂപ്പ് അംഗത്വവും പ്രാർത്ഥനാ സെഷനുകളിലെ പങ്കാളിത്തവും',
           'പ്രാർത്ഥനാ ഉദ്ദേശ്യങ്ങൾ (പേരില്ലാതെ പങ്കിടുന്നവ മറ്റ് അംഗങ്ങൾക്ക് നിങ്ങൾ ആരെന്ന് വെളിപ്പെടുത്തില്ല)',
+          'പ്രാർത്ഥനാ പൂന്തോട്ടം ഓണായിരിക്കുമ്പോൾ നിങ്ങൾ പൂർത്തിയാക്കുന്ന പ്രാർത്ഥനകളും (ഏത് ജപമാല അല്ലെങ്കിൽ നൊവേന ദിവസം) തീയതിയും',
           'അറിയിപ്പ് ക്രമീകരണങ്ങളും പുഷ് സബ്സ്ക്രിപ്ഷൻ ടോക്കണുകളും',
         ],
       },
@@ -66,6 +69,7 @@ const POLICY: Record<'en' | 'ml', { title: string; updated: string; sections: Po
         items: [
           'പ്രാർത്ഥനാ ഗ്രൂപ്പുകളുമായും സെഷനുകളുമായും നിങ്ങളെ ബന്ധിപ്പിക്കാൻ',
           'നിങ്ങൾ തിരഞ്ഞെടുത്ത സെഷൻ ഓർമ്മപ്പെടുത്തലുകളും ദിവസേനയുള്ള ജപമാല ഓർമ്മപ്പെടുത്തലുകളും അയയ്ക്കാൻ',
+          'നിങ്ങളുടെ പ്രാർത്ഥനാ പൂന്തോട്ടം നിങ്ങൾക്ക് കാണിക്കാൻ. മറ്റ് അംഗങ്ങൾക്ക് ഇത് കാണാനാവില്ല',
           'റിപ്പോർട്ടിംഗിലൂടെയും മോഡറേഷനിലൂടെയും സമൂഹത്തിന്റെ സുരക്ഷ നിലനിർത്താൻ',
         ],
       },
@@ -75,7 +79,7 @@ const POLICY: Record<'en' | 'ml', { title: string; updated: string; sections: Po
       },
       {
         title: 'നിങ്ങളുടെ അവകാശങ്ങൾ',
-        text: 'ഞങ്ങളെ ബന്ധപ്പെട്ട് നിങ്ങളുടെ അക്കൗണ്ട് വിവരങ്ങൾ കാണാനോ തിരുത്താനോ നീക്കം ചെയ്യാനോ ആവശ്യപ്പെടാം. നിങ്ങൾ പങ്കിട്ട ഉദ്ദേശ്യങ്ങൾ നീക്കം ചെയ്യാനും ഗ്രൂപ്പുകൾ വിടാനും എപ്പോൾ വേണമെങ്കിലും കഴിയും.',
+        text: 'ഞങ്ങളെ ബന്ധപ്പെട്ട് നിങ്ങളുടെ അക്കൗണ്ട് വിവരങ്ങൾ കാണാനോ തിരുത്താനോ നീക്കം ചെയ്യാനോ ആവശ്യപ്പെടാം. നിങ്ങൾ പങ്കിട്ട ഉദ്ദേശ്യങ്ങൾ നീക്കം ചെയ്യാനും ഗ്രൂപ്പുകൾ വിടാനും എപ്പോൾ വേണമെങ്കിലും കഴിയും. പ്രൊഫൈലിൽ പ്രാർത്ഥനാ പൂന്തോട്ടം ഓഫാക്കാനും പ്രാർത്ഥനാ ചരിത്രം നീക്കം ചെയ്യാനും കഴിയും.',
       },
       { title: 'ബന്ധപ്പെടുക', text: 'സ്വകാര്യത സംബന്ധിച്ച ചോദ്യങ്ങൾക്ക്: privacy@praytogether.app' },
     ],

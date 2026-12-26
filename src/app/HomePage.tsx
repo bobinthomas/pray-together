@@ -5,6 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { EmptyState, LoadingSpinner } from '@/components/ui/loading'
 import { useAuth } from '@/features/auth/AuthProvider'
+import { GardenCard } from '@/features/rewards/GardenCard'
 import { useMyGroups } from '@/features/groups/useGroups'
 import { useUpcomingSessions } from '@/features/scheduling/useSchedules'
 import { useLang } from '@/lib/language'
@@ -99,6 +100,8 @@ export function HomePage() {
           </Link>
         </Button>
       </div>
+
+      <GardenCard />
 
       <section className="mb-8">
         <div className="mb-3 flex items-center justify-between gap-3">

@@ -27,12 +27,12 @@ const UI = {
 export function RewardLine({
   kind,
   result,
-  link = true,
+  compact = false,
 }: {
   kind: 'rosary' | 'novena_day'
   result: Recorded | null
-  /** Off in a live room, where leaving the page would leave the prayer. */
-  link?: boolean
+  /** For the live room: no link that leaves the prayer, and little space above the buttons. */
+  compact?: boolean
 }) {
   const [lang] = useLang()
   const t = UI[lang]
@@ -49,10 +49,10 @@ export function RewardLine({
         <Drawing />
         <p className="font-medium text-primary">{t[kind]}</p>
       </div>
-      {status === 'ready' && days > 0 && (
+      {!compact && status === 'ready' && days > 0 && (
         <p className="text-sm text-muted-foreground">{t.week(days)}</p>
       )}
-      {milestone && (
+      {!compact && milestone && (
         <div className="rounded-lg border-2 border-accent-strong bg-muted p-4">
           <p className="font-medium text-primary">{milestone.name}</p>
           {milestone.verse && <p className="mt-1">{milestone.verse}</p>}
@@ -60,7 +60,7 @@ export function RewardLine({
         </div>
       )}
       {result.first && <p className="text-sm text-muted-foreground">{t.note}</p>}
-      {link && (
+      {!compact && (
         <Link
           to="/garden"
           className="inline-flex min-h-11 items-center font-medium text-primary underline underline-offset-4"

@@ -59,13 +59,17 @@ export function ConfirmDialog({
   return (
     <Sheet open={open} onOpenChange={onOpenChange} title={title} description={description}>
       <div className="flex flex-col gap-3">
-        <Button size="lg" onClick={() => onOpenChange(false)}>
+        <Button
+          size="lg"
+          className="h-auto min-h-12 whitespace-normal py-2"
+          onClick={() => onOpenChange(false)}
+        >
           {cancelLabel}
         </Button>
         <Button
           size="lg"
           variant="outline"
-          className="text-destructive"
+          className="h-auto min-h-12 whitespace-normal py-2 text-destructive"
           onClick={() => {
             onOpenChange(false)
             onConfirm()

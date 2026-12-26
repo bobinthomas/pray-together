@@ -32,6 +32,8 @@ const {
 
 const { newRun, readProgress, saveProgress } = await import('../src/features/rosary/progress.ts')
 
+const { countText } = await import('../src/features/rewards/counts.ts')
+
 beforeEach(() => store.clear())
 
 const R = (n: number, set = 'joyful', day = '2026-12-20') => rosaryEntry({ runId: `r${n}` }, set, day)
@@ -155,4 +157,11 @@ test('live Rosary needs the last prayer and five minutes', () => {
   assert.equal(liveRosaryDone(78, 78, 0, 299_999), false)
   assert.equal(liveRosaryDone(78, 78, 0, 300_000), true)
   assert.equal(liveRosaryDone(78, 78, null, 600_000), false)
+})
+
+test('counts use the singular for one and leave out zero', () => {
+  assert.equal(countText('en', 1, 2), '1 rose · 2 candles')
+  assert.equal(countText('en', 0, 1), '1 candle')
+  assert.equal(countText('ml', 1, 1), '1 റോസാപ്പൂ · 1 തിരി')
+  assert.equal(countText('ml', 2, 2), '2 റോസാപ്പൂക്കൾ · 2 തിരികൾ')
 })

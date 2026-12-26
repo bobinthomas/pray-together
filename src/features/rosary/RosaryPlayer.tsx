@@ -367,7 +367,11 @@ export function RosaryPlayer({
                 <RotateCcw className="h-4 w-4" /> {t.prayAgain}
               </Button>
               {onExit && (
-                <Button variant="outline" onClick={onExit}>
+                <Button
+                  variant="outline"
+                  className="h-auto min-h-11 whitespace-normal py-2"
+                  onClick={onExit}
+                >
                   {t.chooseMystery}
                 </Button>
               )}

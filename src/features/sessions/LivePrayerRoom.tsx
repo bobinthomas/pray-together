@@ -272,7 +272,7 @@ function SharedRosaryStudio({
 
   const controls = (
     <div className="space-y-3">
-      <RewardLine kind="rosary" result={reward} link={false} />
+      <RewardLine kind="rosary" result={reward} compact />
       <LiveControls isLeader={isLeader} onLeave={onLeave} error={error} />
     </div>
   )

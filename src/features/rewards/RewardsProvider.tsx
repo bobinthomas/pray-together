@@ -11,7 +11,6 @@ import {
 import { useAuth } from '@/features/auth/AuthProvider'
 import {
   deleteEntries,
-  fetchEnabled,
   fetchEntries,
   saveEnabledRemote,
   sendWaiting,
@@ -81,25 +80,40 @@ export function RewardsProvider({ children }: { children: ReactNode }) {
     setState(latest.current)
   }, [])
 
+  /** Take over the account's setting, which may have been changed on another phone. */
+  const applySetting = useCallback(
+    (id: string, enabled: boolean) => {
+      saveEnabled(id, enabled)
+      change(id, (s) => {
+        if (!enabled) return { enabled, entries: [], status: 'ready' }
+        // After being off, the list is empty until the account's prayers are loaded.
+        return { enabled, status: s.enabled ? s.status : 'loading' }
+      })
+    },
+    [change],
+  )
+
   const load = useCallback(
     async (id: string) => {
       const thisLoad = ++loadId.current
       const stale = () => thisLoad !== loadId.current
-      await sendWaiting(id)
+      // A failed refresh does not undo a full list that is already here.
+      const failed = () =>
+        change(id, (s) => ({ status: s.status === 'ready' ? 'ready' : 'offline' }))
+      const enabled = await sendWaiting(id)
+      if (stale()) return
+      if (enabled === null) return failed()
+      applySetting(id, enabled)
+      if (!enabled) return
       try {
-        const enabled = await fetchEnabled(id)
-        if (stale()) return
-        saveEnabled(id, enabled)
-        change(id, () => (enabled ? { enabled } : { enabled, entries: [], status: 'ready' }))
-        if (!enabled) return
         const saved = await fetchEntries(id)
         if (stale()) return
         change(id, (s) => ({ entries: mergeEntries(saved, s.entries), status: 'ready' }))
       } catch {
-        if (!stale()) change(id, () => ({ status: 'offline' }))
+        if (!stale()) failed()
       }
     },
-    [change],
+    [change, applySetting],
   )
 
   useEffect(() => {
@@ -108,10 +122,15 @@ export function RewardsProvider({ children }: { children: ReactNode }) {
     if (!userId) return
     const reload = () => void load(userId)
     reload()
+    const reloadIfVisible = () => {
+      if (document.visibilityState === 'visible') reload()
+    }
     window.addEventListener('online', reload)
+    document.addEventListener('visibilitychange', reloadIfVisible)
     return () => {
       loadId.current += 1
       window.removeEventListener('online', reload)
+      document.removeEventListener('visibilitychange', reloadIfVisible)
     }
   }, [userId, load])
 
@@ -125,7 +144,9 @@ export function RewardsProvider({ children }: { children: ReactNode }) {
       const after = [...entries, entry]
       addWaiting(userId, entry)
       change(userId, () => ({ entries: after }))
-      void sendWaiting(userId)
+      void sendWaiting(userId).then((on) => {
+        if (on === false) applySetting(userId, false)
+      })
       // Without the full history, "first" would be a guess.
       const known = status === 'ready'
       return {
@@ -134,7 +155,7 @@ export function RewardsProvider({ children }: { children: ReactNode }) {
         milestone: known ? newMilestone(entries, after) : null,
       }
     },
-    [userId, change],
+    [userId, change, applySetting],
   )
 
   const setEnabled = useCallback(

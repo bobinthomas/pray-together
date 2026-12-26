@@ -15,6 +15,7 @@ const {
   addWaiting,
   byMonth,
   clearWaiting,
+  flushIfEnabled,
   flushWaiting,
   liveRosaryDone,
   mergeEntries,
@@ -127,6 +128,33 @@ test('a prayer finished during sending is kept', async () => {
     return 'sent'
   })
   assert.deepEqual(readWaiting('a').map((e) => e.dedupe_key), ['solo:r2'])
+})
+
+test('waiting prayers are dropped, not sent, when the account turned the garden off', async () => {
+  addWaiting('a', R(1))
+  let sent = 0
+  const on = await flushIfEnabled('a', async () => false, async () => (sent++, 'sent'))
+  assert.equal(on, false)
+  assert.equal(sent, 0)
+  assert.deepEqual(readWaiting('a'), [])
+})
+
+test('waiting prayers stay on the phone when the setting cannot be read', async () => {
+  addWaiting('a', R(1))
+  let sent = 0
+  const unreadable = async () => {
+    throw new Error('offline')
+  }
+  const on = await flushIfEnabled('a', unreadable, async () => (sent++, 'sent'))
+  assert.equal(on, null)
+  assert.equal(sent, 0)
+  assert.equal(readWaiting('a').length, 1)
+})
+
+test('waiting prayers are sent when the garden is on', async () => {
+  addWaiting('a', R(1))
+  assert.equal(await flushIfEnabled('a', async () => true, async () => 'sent'), true)
+  assert.deepEqual(readWaiting('a'), [])
 })
 
 test('continuing a Rosary keeps its run', () => {

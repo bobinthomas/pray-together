@@ -89,6 +89,8 @@ the reference only until someone supplies verses from a published Bible.
 - A Profile switch, "Prayer garden", is on by default and applies to the whole
   account. Off means new prayers are **not saved**, and the garden, Home card
   and reward lines are hidden. Past prayers stay unless deleted.
+- Every phone asks the account before it sends. If the garden was turned off on
+  another phone, prayers still waiting on this one are dropped, not sent.
 - "Delete my prayer history", in the garden and in Profile, removes everything after a
   confirmation, including prayers still waiting to be sent. It needs a
   connection, and says so if there is none.
@@ -112,7 +114,7 @@ New migration `004_prayer_log.sql`. Number 003 is skipped because the deleted
 
 **Offline:** each prayer goes first into a waiting list on the phone, kept
 separately for each account, then is sent. The list is sent at sign-in, app
-start, reconnection and after each prayer, one row at a time so one bad row
+start, reconnection, return to the app and after each prayer, one row at a time so one bad row
 cannot block the rest. If the table does not exist yet, the list waits quietly.
 The on/off setting is remembered on the phone for offline use.
 

@@ -1,4 +1,9 @@
-import { flushWaiting, type PrayerEntry, type SendResult } from '@/features/rewards/log'
+import {
+  flushIfEnabled,
+  readWaiting,
+  type PrayerEntry,
+  type SendResult,
+} from '@/features/rewards/log'
 import { requireSupabase } from '@/lib/supabase'
 
 const PAGE = 1000
@@ -27,7 +32,7 @@ async function sendEntry(userId: string, entry: PrayerEntry): Promise<SendResult
   }
 }
 
-/** Sending and deleting take turns, so a prayer cannot reappear after a delete. */
+/** Sending, deleting and switching take turns, so none of them can undo another. */
 let turn: Promise<unknown> = Promise.resolve()
 
 function inTurn<T>(work: () => Promise<T>): Promise<T> {
@@ -36,9 +41,20 @@ function inTurn<T>(work: () => Promise<T>): Promise<T> {
   return result
 }
 
-/** Never throws. Prayers that could not be sent stay on the phone. */
-export function sendWaiting(userId: string): Promise<void> {
-  return inTurn(() => flushWaiting(userId, (entry) => sendEntry(userId, entry)))
+function flush(userId: string): Promise<boolean | null> {
+  return flushIfEnabled(
+    userId,
+    () => fetchEnabled(userId),
+    (entry) => sendEntry(userId, entry),
+  )
+}
+
+/**
+ * Never throws. Prayers that could not be sent stay on the phone.
+ * Returns the account's garden setting, or null when it could not be read.
+ */
+export function sendWaiting(userId: string): Promise<boolean | null> {
+  return inTurn(() => flush(userId))
 }
 
 export async function fetchEntries(userId: string): Promise<PrayerEntry[]> {
@@ -65,7 +81,7 @@ export function deleteEntries(userId: string): Promise<void> {
   })
 }
 
-export async function fetchEnabled(userId: string): Promise<boolean> {
+async function fetchEnabled(userId: string): Promise<boolean> {
   const { data, error } = await requireSupabase()
     .from('notification_prefs')
     .select('*')
@@ -75,12 +91,16 @@ export async function fetchEnabled(userId: string): Promise<boolean> {
   return data?.garden_enabled ?? true
 }
 
-export async function saveEnabledRemote(userId: string, on: boolean): Promise<void> {
-  const { error } = await requireSupabase()
-    .from('notification_prefs')
-    .upsert(
-      { user_id: userId, garden_enabled: on, updated_at: new Date().toISOString() },
-      { onConflict: 'user_id' },
-    )
-  if (error) throw error
+export function saveEnabledRemote(userId: string, on: boolean): Promise<void> {
+  return inTurn(async () => {
+    // Prayers finished before the switch still belong in the garden.
+    if (!on && readWaiting(userId).length > 0) await flush(userId)
+    const { error } = await requireSupabase()
+      .from('notification_prefs')
+      .upsert(
+        { user_id: userId, garden_enabled: on, updated_at: new Date().toISOString() },
+        { onConflict: 'user_id' },
+      )
+    if (error) throw error
+  })
 }

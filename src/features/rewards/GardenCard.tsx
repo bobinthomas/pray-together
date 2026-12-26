@@ -28,6 +28,8 @@ export function GardenCard() {
   const { enabled, entries, status } = useRewards()
   if (!enabled || status === 'loading' || entries.length === 0) return null
 
+  // Without the full history, counts would look as if prayers were lost.
+  const known = status === 'ready'
   const today = localDate()
   const month = byMonth(entries).find((m) => m.month === today.slice(0, 7))
   const days = weekDays(entries, today).filter(Boolean).length
@@ -39,12 +41,12 @@ export function GardenCard() {
           <Rose />
           <div className="min-w-0 flex-1">
             <p className="font-medium">{t.title}</p>
-            {month && (
+            {known && month && (
               <p className="text-sm text-muted-foreground">
                 {t.month(countText(lang, month.roses, month.candles))}
               </p>
             )}
-            {days > 0 && <p className="text-sm text-muted-foreground">{t.week(days)}</p>}
+            {known && days > 0 && <p className="text-sm text-muted-foreground">{t.week(days)}</p>}
           </div>
           <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden="true" />
         </CardContent>

@@ -206,3 +206,24 @@ export async function flushWaiting(
     if ((await send(entry)) !== 'failed') removeWaiting(userId, entry.dedupe_key)
   }
 }
+
+/**
+ * Send only after the account says the garden is on: it may have been turned off
+ * on another phone, and then nothing more may be saved.
+ * Returns the setting, or null when it could not be read.
+ */
+export async function flushIfEnabled(
+  userId: string,
+  readSetting: () => Promise<boolean>,
+  send: (entry: PrayerEntry) => Promise<SendResult>,
+): Promise<boolean | null> {
+  let on: boolean
+  try {
+    on = await readSetting()
+  } catch {
+    return null
+  }
+  if (on) await flushWaiting(userId, send)
+  else clearWaiting(userId)
+  return on
+}

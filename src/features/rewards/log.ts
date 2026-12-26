@@ -183,3 +183,16 @@ export function saveEnabled(userId: string, on: boolean) {
     // Storage is not available.
   }
 }
+
+/** 'rejected' means the prayer can never be saved. 'failed' means try again later. */
+export type SendResult = 'sent' | 'rejected' | 'failed'
+
+/** Send the waiting prayers one at a time, so a bad one cannot block the rest. */
+export async function flushWaiting(
+  userId: string,
+  send: (entry: PrayerEntry) => Promise<SendResult>,
+) {
+  for (const entry of readWaiting(userId)) {
+    if ((await send(entry)) !== 'failed') removeWaiting(userId, entry.dedupe_key)
+  }
+}

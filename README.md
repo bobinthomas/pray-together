@@ -28,7 +28,7 @@ cp .env.example .env.local
 ### 3. Set up Supabase
 
 1. Create a project at [supabase.com](https://supabase.com)
-2. Run the migration in `supabase/migrations/001_initial_schema.sql` via the SQL editor
+2. Run every file in `supabase/migrations/` via the SQL editor, in number order
 3. Enable Auth providers: Email, Google OAuth, Phone (optional, requires SMS provider)
 4. Deploy Edge Functions:
 

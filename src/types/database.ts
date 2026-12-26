@@ -214,6 +214,8 @@ export interface Database {
           reminder_30: boolean
           reminder_10: boolean
           daily_prompt: boolean
+          /** Missing until migration 004 has run. */
+          garden_enabled?: boolean
           daily_prompt_time: string
           push_subscription: Json | null
           created_at: string
@@ -225,10 +227,35 @@ export interface Database {
           reminder_30?: boolean
           reminder_10?: boolean
           daily_prompt?: boolean
+          garden_enabled?: boolean
           daily_prompt_time?: string
           push_subscription?: Json | null
           created_at?: string
           updated_at?: string
+        }
+      >
+      prayer_log: TableDef<
+        {
+          id: string
+          user_id: string
+          kind: 'rosary' | 'novena_day'
+          mystery_set: string | null
+          novena_id: string | null
+          novena_day: number | null
+          prayed_on: string
+          dedupe_key: string
+          created_at: string
+        },
+        {
+          id?: string
+          user_id: string
+          kind: 'rosary' | 'novena_day'
+          mystery_set?: string | null
+          novena_id?: string | null
+          novena_day?: number | null
+          prayed_on: string
+          dedupe_key: string
+          created_at?: string
         }
       >
     }

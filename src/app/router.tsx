@@ -4,6 +4,7 @@ import { AppLayout } from '@/components/AppLayout'
 import { LoadingSpinner } from '@/components/ui/loading'
 import { AuthProvider } from '@/features/auth/AuthProvider'
 import { ProtectedRoute } from '@/features/auth/ProtectedRoute'
+import { RewardsProvider } from '@/features/rewards/RewardsProvider'
 
 const HomePage = lazy(() => import('@/app/HomePage').then((m) => ({ default: m.HomePage })))
 const PrayPage = lazy(() => import('@/app/PrayPage').then((m) => ({ default: m.PrayPage })))
@@ -33,41 +34,43 @@ export function AppRouter() {
   return (
     <BrowserRouter>
       <AuthProvider>
-        <Suspense fallback={<PageLoader />}>
-          <Routes>
-            <Route path="/login" element={<LoginPage />} />
-            <Route path="/signup" element={<SignupPage />} />
-            <Route
-              path="/onboarding"
-              element={
-                <ProtectedRoute>
-                  <OnboardingPage />
-                </ProtectedRoute>
-              }
-            />
-            <Route path="/join/:token" element={<JoinPage />} />
-            <Route
-              element={
-                <ProtectedRoute>
-                  <AppLayout />
-                </ProtectedRoute>
-              }
-            >
-              <Route index element={<HomePage />} />
-              <Route path="pray" element={<PrayPage />} />
-              <Route path="groups" element={<GroupsPage />} />
-              <Route path="groups/new" element={<CreateGroupPage />} />
-              <Route path="groups/:id" element={<GroupDetailPage />} />
-              <Route path="groups/:id/schedule/new" element={<CreateSchedulePage />} />
-              <Route path="groups/:id/intentions" element={<IntentionsPage />} />
-              <Route path="schedule" element={<SchedulePage />} />
-              <Route path="sessions/:id" element={<SessionPage />} />
-              <Route path="profile" element={<ProfilePage />} />
-              <Route path="privacy" element={<PrivacyPage />} />
-            </Route>
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
-        </Suspense>
+        <RewardsProvider>
+          <Suspense fallback={<PageLoader />}>
+            <Routes>
+              <Route path="/login" element={<LoginPage />} />
+              <Route path="/signup" element={<SignupPage />} />
+              <Route
+                path="/onboarding"
+                element={
+                  <ProtectedRoute>
+                    <OnboardingPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route path="/join/:token" element={<JoinPage />} />
+              <Route
+                element={
+                  <ProtectedRoute>
+                    <AppLayout />
+                  </ProtectedRoute>
+                }
+              >
+                <Route index element={<HomePage />} />
+                <Route path="pray" element={<PrayPage />} />
+                <Route path="groups" element={<GroupsPage />} />
+                <Route path="groups/new" element={<CreateGroupPage />} />
+                <Route path="groups/:id" element={<GroupDetailPage />} />
+                <Route path="groups/:id/schedule/new" element={<CreateSchedulePage />} />
+                <Route path="groups/:id/intentions" element={<IntentionsPage />} />
+                <Route path="schedule" element={<SchedulePage />} />
+                <Route path="sessions/:id" element={<SessionPage />} />
+                <Route path="profile" element={<ProfilePage />} />
+                <Route path="privacy" element={<PrivacyPage />} />
+              </Route>
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+          </Suspense>
+        </RewardsProvider>
       </AuthProvider>
     </BrowserRouter>
   )

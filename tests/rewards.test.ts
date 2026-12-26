@@ -15,6 +15,7 @@ const {
   addWaiting,
   byMonth,
   clearWaiting,
+  flushWaiting,
   mergeEntries,
   milestones,
   newMilestone,
@@ -105,4 +106,20 @@ test('sent prayers leave the waiting list one at a time', () => {
   assert.deepEqual(readWaiting('a').map((e) => e.dedupe_key), ['solo:r2'])
   clearWaiting('a')
   assert.deepEqual(readWaiting('a'), [])
+})
+
+test('one failed prayer stays without blocking the rest', async () => {
+  for (const n of [1, 2, 3]) addWaiting('a', R(n))
+  const results = { 'solo:r1': 'failed', 'solo:r2': 'rejected', 'solo:r3': 'sent' } as const
+  await flushWaiting('a', async (e) => results[e.dedupe_key as keyof typeof results])
+  assert.deepEqual(readWaiting('a').map((e) => e.dedupe_key), ['solo:r1'])
+})
+
+test('a prayer finished during sending is kept', async () => {
+  addWaiting('a', R(1))
+  await flushWaiting('a', async () => {
+    addWaiting('a', R(2))
+    return 'sent'
+  })
+  assert.deepEqual(readWaiting('a').map((e) => e.dedupe_key), ['solo:r2'])
 })

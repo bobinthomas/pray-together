@@ -44,11 +44,14 @@ export async function updateNotificationPrefs(
   updates: Partial<Pick<NotificationPrefs, 'reminder_30' | 'reminder_10' | 'daily_prompt' | 'daily_prompt_time'>>,
 ) {
   const client = requireSupabase()
-  const { error } = await client.from('notification_prefs').upsert({
-    user_id: userId,
-    ...updates,
-    updated_at: new Date().toISOString(),
-  })
+  const { error } = await client.from('notification_prefs').upsert(
+    {
+      user_id: userId,
+      ...updates,
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: 'user_id' },
+  )
   if (error) throw error
 }
 
@@ -72,11 +75,15 @@ export async function subscribeToPush(userId: string) {
   })
 
   const client = requireSupabase()
-  await client.from('notification_prefs').upsert({
-    user_id: userId,
-    push_subscription: JSON.parse(JSON.stringify(subscription.toJSON())) as Database['public']['Tables']['notification_prefs']['Insert']['push_subscription'],
-    updated_at: new Date().toISOString(),
-  })
+  const { error } = await client.from('notification_prefs').upsert(
+    {
+      user_id: userId,
+      push_subscription: JSON.parse(JSON.stringify(subscription.toJSON())) as Database['public']['Tables']['notification_prefs']['Insert']['push_subscription'],
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: 'user_id' },
+  )
+  if (error) throw error
 
   return subscription
 }
@@ -87,9 +94,13 @@ export async function unsubscribeFromPush(userId: string) {
   if (subscription) await subscription.unsubscribe()
 
   const client = requireSupabase()
-  await client.from('notification_prefs').upsert({
-    user_id: userId,
-    push_subscription: null,
-    updated_at: new Date().toISOString(),
-  })
+  const { error } = await client.from('notification_prefs').upsert(
+    {
+      user_id: userId,
+      push_subscription: null,
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: 'user_id' },
+  )
+  if (error) throw error
 }

@@ -1,109 +1,95 @@
 # PrayTogether
 
-A mobile-first PWA for communal Rosary prayer — connect with groups, schedule sessions, pray live or async, and share intentions.
+A mobile-first app for praying the Rosary together, in English and Malayalam. People join groups, plan prayer times, pray alone or in a live room, share intentions and grow a private prayer garden.
 
-## Stack
+## How it is built
 
-- **Frontend:** Vite + React 19 + TypeScript + Tailwind CSS
-- **Backend:** Supabase (Auth, Postgres, Realtime, Storage, Edge Functions)
-- **Live audio:** LiveKit Cloud
-- **Hosting:** Cloudflare Pages
+Everything runs on Cloudflare, in one Worker:
 
-## Getting started
+| Part | With |
+|---|---|
+| App | Vite, React 19, TypeScript, Tailwind CSS, served as static files |
+| Server (`/api`) | `worker/` |
+| Database | D1, tables in `migrations/` |
+| Sign-in | Google |
+| Live rooms: shared beads | A Durable Object for each session (`worker/room.ts`) |
+| Live rooms: voices | RealtimeKit |
+| Reminders | Web Push, sent by a job that runs every minute |
 
-### 1. Install dependencies
+## Run it on your computer
 
 ```bash
 npm install
+cp .dev.vars.example .dev.vars
+npm run dev:api   # the server and its local database
+npm run dev       # in a second window: the app
 ```
 
-### 2. Configure environment
+Open [localhost:5173/dev-sign-in?as=Maria](http://localhost:5173/dev-sign-in?as=Maria) to sign in without Google. Use other names for more people. This page exists only in development.
 
-Copy `.env.example` to `.env.local` and fill in your Supabase credentials:
+Everything stays on your computer. The keys in `.dev.vars` are only needed to try Google sign-in, reminders or voices.
+
+`npm run preview` shows the built app at [localhost:8787](http://localhost:8787), with installing and offline use. Remove `APP_ORIGIN` from `.dev.vars` for this.
 
 ```bash
-cp .env.example .env.local
+npm test               # all tests, including the real server code
+npm run deploy:check   # build and check a release, uploads nothing
 ```
 
-### 3. Set up Supabase
+## Put it online
 
-1. Create a project at [supabase.com](https://supabase.com)
-2. Run the migration in `supabase/migrations/001_initial_schema.sql` via the SQL editor
-3. Enable Auth providers: Email, Google OAuth, Phone (optional, requires SMS provider)
-4. Deploy Edge Functions:
+Do these steps once.
 
-```bash
-supabase functions deploy livekit-token
-supabase functions deploy calendar-sync
-supabase functions deploy send-reminders
-```
+1. **Account.** `npx wrangler login`, then check with `npx wrangler whoami` that it is the right one.
+2. **Database.** `npx wrangler d1 create pray-together` and let it add the id to `wrangler.jsonc`.
+3. **Keys.** Get them as described below. Save each one with `npx wrangler secret put NAME`. Never put them in a file that is committed.
+4. **Release.** `npm run deploy` runs the tests, builds the app, updates the database and publishes. It stops if a required key is missing.
 
-5. Schedule `send-reminders` via Supabase cron (every 1 minute) or external cron
+For later releases only step 4 is needed. `npx wrangler rollback` returns to the previous version of the app, but does not undo changes to the database.
 
-### 4. Run locally
+### Google sign-in
 
-```bash
-npm run dev
-```
+Required: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`
 
-Open [http://localhost:5173](http://localhost:5173)
+1. In the [Google Cloud console](https://console.cloud.google.com/auth/overview), create a project and fill in the consent screen: app name, your email, audience **External**.
+2. Create an OAuth client of type **Web application** with these redirect addresses:
+   - `https://YOUR-ADDRESS/api/auth/google/callback`
+   - `http://localhost:5173/api/auth/google/callback`
+3. **Publish** the consent screen. While it says "Testing", only people you list there can sign in.
 
-### 5. Build for production
+When the app moves to another address, add the new redirect address first.
 
-```bash
-npm run build
-npm run preview
-```
+### Reminders
 
-## Deploy to Cloudflare Pages
+Required: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`
 
-```bash
-npm run build
-npx wrangler pages deploy dist
-```
+Create the pair with `npx web-push generate-vapid-keys`. The subject is `mailto:` and an address where push services can reach you. Keep the pair: with a new one, everyone has to turn reminders on again.
 
-Set environment variables in Cloudflare Pages dashboard:
-- `VITE_SUPABASE_URL`
-- `VITE_SUPABASE_ANON_KEY`
-- `VITE_LIVEKIT_URL`
-- `VITE_VAPID_PUBLIC_KEY`
+### Live voices
 
-## Environment variables
+Optional: `REALTIME_ACCOUNT_ID`, `REALTIME_APP_ID`, `REALTIME_PRESET`, `REALTIME_API_TOKEN`
 
-| Variable | Description |
-|----------|-------------|
-| `VITE_SUPABASE_URL` | Supabase project URL |
-| `VITE_SUPABASE_ANON_KEY` | Supabase anon/public key |
-| `VITE_LIVEKIT_URL` | LiveKit server URL (wss://...) |
-| `VITE_VAPID_PUBLIC_KEY` | Web Push VAPID public key |
+Without these the beads of a live room still work, but there is no sound.
 
-Edge Function secrets (set in Supabase dashboard):
-- `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`
-- `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`
-- `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` (optional, for calendar sync)
+1. In the Cloudflare dashboard, open **RealtimeKit** and create an app. Its id is `REALTIME_APP_ID`.
+2. Create a preset of the type **Voice** that lets everyone speak. Its name is `REALTIME_PRESET`.
+3. Create an API token with the **Realtime** permission. That is `REALTIME_API_TOKEN`.
 
-## Features
+## Limits of the free plan
 
-- User auth (email, Google, phone OTP)
-- Public/private prayer groups with invite links
-- Recurring and one-time session scheduling
-- Async guided Rosary player with mystery walkthrough
-- Live voice prayer rooms via LiveKit
-- Prayer intentions wall with anonymous posting
-- Push notification reminders (30/10 min + daily prompt)
-- Offline schedule caching via PWA service worker
+- 20 reminders each minute. A reminder can be five minutes late, so about 100 people can be reminded of prayers that start at the same time. The paid plan allows more: raise `BATCH` in `worker/reminders.ts`.
+- Reminders go to one phone for each account, the last one where they were turned on.
+- Recordings for guided prayer (`public/audio`) are served whole. Check playback on an iPhone before relying on them.
 
-## Project structure
+## Folders
 
 ```
-src/
-  app/           # Route pages
-  components/    # Shared UI
-  features/      # Auth, groups, scheduling, sessions, intentions, notifications
-  lib/           # Supabase client, utilities
-supabase/
-  migrations/    # Database schema + RLS
-  functions/     # Edge Functions
+src/app/         Pages
+src/features/    Sign-in, groups, sessions, Rosary, garden, reminders
+src/lib/         Shared helpers, calls to the server
+worker/          The server
+migrations/      Database tables
+tests/           Tests for the app's rules and the whole server
 ```
 
 ## License

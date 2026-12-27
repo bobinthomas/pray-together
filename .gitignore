@@ -8,3 +8,6 @@ dist-ssr
 *.log
 .vscode/*
 !.vscode/extensions.json
+.wrangler
+.dev.vars*
+!.dev.vars.example

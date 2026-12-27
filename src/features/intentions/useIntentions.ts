@@ -1,20 +1,17 @@
 import { useCallback, useEffect, useState } from 'react'
-import { isSupabaseConfigured, requireSupabase } from '@/lib/supabase'
+import { api } from '@/lib/api'
 import type { Intention } from '@/types/database'
 
 export function useGroupIntentions(groupId: string | undefined) {
   const [intentions, setIntentions] = useState<Intention[]>([])
 
   const refresh = useCallback(async () => {
-    if (!groupId || !isSupabaseConfigured) return
-    const client = requireSupabase()
-    const { data } = await client
-      .from('intentions')
-      .select('*')
-      .eq('group_id', groupId)
-      .eq('is_hidden', false)
-      .order('created_at', { ascending: false })
-    setIntentions(data ?? [])
+    if (!groupId) return
+    try {
+      setIntentions(await api<Intention[]>('GET', `groups/${groupId}/intentions`))
+    } catch {
+      // Keep the list that is already there.
+    }
   }, [groupId])
 
   useEffect(() => {
@@ -24,35 +21,16 @@ export function useGroupIntentions(groupId: string | undefined) {
   return { intentions, refresh }
 }
 
-export async function postIntention(input: {
-  groupId: string
-  content: string
-  isAnonymous: boolean
-  userId: string
-}) {
-  const client = requireSupabase()
-  const { error } = await client.from('intentions').insert({
-    group_id: input.groupId,
+export function postIntention(input: { groupId: string; content: string; isAnonymous: boolean }) {
+  return api('POST', `groups/${input.groupId}/intentions`, {
     content: input.content.trim(),
     is_anonymous: input.isAnonymous,
-    author_id: input.isAnonymous ? null : input.userId,
   })
-  if (error) throw error
 }
 
-export async function prayForIntention(intentionId: string) {
-  const client = requireSupabase()
-  const { data } = await client.from('intentions').select('prayed_count').eq('id', intentionId).single()
-  if (!data) return
-  await client.from('intentions').update({ prayed_count: data.prayed_count + 1 }).eq('id', intentionId)
-}
+const change = (intentionId: string, action: 'pray' | 'report' | 'hide') =>
+  api('POST', `intentions/${intentionId}/${action}`).catch(console.error)
 
-export async function reportIntention(intentionId: string) {
-  const client = requireSupabase()
-  await client.from('intentions').update({ is_reported: true }).eq('id', intentionId)
-}
-
-export async function hideIntention(intentionId: string) {
-  const client = requireSupabase()
-  await client.from('intentions').update({ is_hidden: true }).eq('id', intentionId)
-}
+export const prayForIntention = (intentionId: string) => change(intentionId, 'pray')
+export const reportIntention = (intentionId: string) => change(intentionId, 'report')
+export const hideIntention = (intentionId: string) => change(intentionId, 'hide')

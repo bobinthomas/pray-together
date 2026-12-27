@@ -1,3 +1,4 @@
+import { getLang } from '@/lib/language'
 import { type ClassValue, clsx } from 'clsx'
 import { twMerge } from 'tailwind-merge'
 
@@ -15,7 +16,7 @@ export function getUserTimezone(): string {
 }
 
 export function formatSessionTime(iso: string, timezone?: string): string {
-  return new Date(iso).toLocaleString(undefined, {
+  return new Date(iso).toLocaleString(getLang() === 'ml' ? 'ml-IN' : undefined, {
     weekday: 'short',
     month: 'short',
     day: 'numeric',

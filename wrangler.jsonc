@@ -11,8 +11,12 @@
     "run_worker_first": ["/api/*"]
   },
   "d1_databases": [
-    // The id is added by the first deploy, see README.md.
-    { "binding": "DB", "database_name": "pray-together", "migrations_dir": "migrations" }
+    {
+      "binding": "DB",
+      "database_name": "pray-together",
+      "database_id": "85d9dbe6-6387-49db-bcda-524ce03a39e6",
+      "migrations_dir": "migrations"
+    }
   ],
   "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "LiveRoom" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["LiveRoom"] }],
